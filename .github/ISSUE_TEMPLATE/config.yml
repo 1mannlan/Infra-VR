@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Check Troubleshooting & Log Guide
+    url: https://github.com/1mannlan/Infra-VR#troubleshooting--bug-reports
+    about: Please review VR\infra_vr_error.log, VR\infra_vr.log, and VR\infra_vr_crash.log before opening an issue.

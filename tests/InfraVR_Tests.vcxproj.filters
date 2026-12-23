@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="tests">
+      <UniqueIdentifier>{0946E0AA-410C-4A28-B9F5-A00000010001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="core">
+      <UniqueIdentifier>{0946E0AA-410C-4A28-B9F5-A00000010002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="render">
+      <UniqueIdentifier>{0946E0AA-410C-4A28-B9F5-A00000010003}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="test_main.cpp">
+      <Filter>tests</Filter>
+    </ClCompile>
+    <ClCompile Include="..\InfraVR\core\atomic_file.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\InfraVR\core\config.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\InfraVR\core\log.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\InfraVR\render\vpk_wav_parser.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

@@ -1,185 +1,231 @@
 {
-   "action_manifest_version" : 1,
-   "alias_info" : {},
-   "bindings" : {
-      "/actions/base" : {
-         "chords" : [],
-         "haptics" : [
-            {
-               "output" : "/actions/base/out/vibration_left",
-               "path" : "/user/hand/left/output/haptic"
+  "action_manifest_version": 1,
+  "alias_info": {},
+  "bindings": {
+    "/actions/base": {
+      "chords": [],
+      "haptics": [
+        {
+          "output": "/actions/base/out/vibration_left",
+          "path": "/user/hand/left/output/haptic"
+        },
+        {
+          "output": "/actions/base/out/vibration_right",
+          "path": "/user/hand/right/output/haptic"
+        }
+      ],
+      "poses": [
+        {
+          "output": "/actions/base/in/pose_lefthand",
+          "path": "/user/hand/left/pose/raw"
+        },
+        {
+          "output": "/actions/base/in/pose_righthand",
+          "path": "/user/hand/right/pose/raw"
+        }
+      ],
+      "skeleton": [
+        {
+          "output": "/actions/base/in/skeleton_lefthand",
+          "path": "/user/hand/left/input/skeleton/left"
+        },
+        {
+          "output": "/actions/base/in/skeleton_righthand",
+          "path": "/user/hand/right/input/skeleton/right"
+        }
+      ],
+      "sources": []
+    },
+    "/actions/main": {
+      "sources": [
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/LeftStickClick"
             },
-            {
-               "output" : "/actions/base/out/vibration_right",
-               "path" : "/user/hand/right/output/haptic"
+            "position": {
+              "output": "/actions/main/in/Walk"
             }
-         ],
-         "poses" : [
-            {
-               "output" : "/actions/base/in/pose_lefthand",
-               "path" : "/user/hand/left/pose/raw"
+          },
+          "mode": "joystick",
+          "path": "/user/hand/left/input/joystick",
+          "parameters": {
+            "deadzone_pct": "10"
+          }
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/RightStickClick"
             },
-            {
-               "output" : "/actions/base/in/pose_righthand",
-               "path" : "/user/hand/right/pose/raw"
+            "position": {
+              "output": "/actions/main/in/Turn"
             }
-         ],
-         "skeleton" : [
-            {
-               "output" : "/actions/base/in/skeleton_lefthand",
-               "path" : "/user/hand/left/input/skeleton/left"
-            },
-            {
-               "output" : "/actions/base/in/skeleton_righthand",
-               "path" : "/user/hand/right/input/skeleton/right"
+          },
+          "mode": "joystick",
+          "path": "/user/hand/right/input/joystick",
+          "parameters": {
+            "deadzone_pct": "10"
+          }
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/LeftTrigger"
             }
-         ],
-         "sources" : []
-      },
-      "/actions/main" : {
-         "sources" : [
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/ResetPosition"
-                  },
-                  "position" : {
-                     "output" : "/actions/main/in/Walk"
-                  }
-               },
-               "mode" : "joystick",
-               "parameters" : {
-                  "deadzone_pct" : "10"
-               },
-               "path" : "/user/hand/left/input/joystick"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/ActivateVR"
-                  },
-                  "position" : {
-                     "output" : "/actions/main/in/Turn"
-                  }
-               },
-               "mode" : "joystick",
-               "parameters" : {
-                  "deadzone_pct" : "10"
-               },
-               "path" : "/user/hand/right/input/joystick"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/Use"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/left/input/trigger"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/Crouch"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/left/input/grip"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/PrimaryAttack"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/right/input/trigger"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/Reload"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/right/input/grip"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/MenuSelect"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/right/input/trigger"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/SecondaryAttack"
-                  },
-                  "position" : {
-                     "output" : "/actions/main/in/RightTrackpad"
-                  }
-               },
-               "mode" : "trackpad",
-               "path" : "/user/hand/right/input/trackpad"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/NextItem"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/right/input/application_menu"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/MenuBack"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/right/input/application_menu"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/Flashlight"
-                  },
-                  "position" : {
-                     "output" : "/actions/main/in/LeftTrackpad"
-                  }
-               },
-               "mode" : "trackpad",
-               "path" : "/user/hand/left/input/trackpad"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/Scoreboard"
-                  }
-               },
-               "mode" : "trackpad",
-               "path" : "/user/hand/left/input/trackpad"
-            },
-            {
-               "inputs" : {
-                  "click" : {
-                     "output" : "/actions/main/in/Pause"
-                  }
-               },
-               "mode" : "button",
-               "path" : "/user/hand/left/input/application_menu"
+          },
+          "mode": "button",
+          "path": "/user/hand/left/input/trigger"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/LeftGrip"
             }
-         ]
-      }
-   },
-   "category" : "steamvr_input",
-   "controller_type" : "holographic_controller",
-   "description" : "Half-Life 2: VR Mod layout for INFRA VR (Windows Mixed Reality)",
-   "name" : "INFRA VR - HL2:VR Layout (WMR)",
-   "options" : {},
-   "simulated_actions" : []
+          },
+          "mode": "button",
+          "path": "/user/hand/left/input/grip"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/RightTrigger"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/right/input/trigger"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/RightGrip"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/right/input/grip"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/ReloadCamera"
+            },
+            "position": {
+              "output": "/actions/main/in/RightTrackpad"
+            }
+          },
+          "mode": "trackpad",
+          "path": "/user/hand/right/input/trackpad"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/EquipCamera"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/right/input/application_menu"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/EquipFlashlight"
+            },
+            "position": {
+              "output": "/actions/main/in/LeftTrackpad"
+            }
+          },
+          "mode": "trackpad",
+          "path": "/user/hand/left/input/trackpad"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/main/in/Pause"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/left/input/application_menu"
+        }
+      ]
+    },
+    "/actions/menu": {
+      "sources": [
+        {
+          "inputs": {
+            "position": {
+              "output": "/actions/menu/in/MenuNavigate"
+            }
+          },
+          "mode": "joystick",
+          "path": "/user/hand/left/input/joystick",
+          "parameters": {
+            "deadzone_pct": "10"
+          }
+        },
+        {
+          "inputs": {
+            "position": {
+              "output": "/actions/menu/in/MenuNavigateAlt"
+            }
+          },
+          "mode": "joystick",
+          "path": "/user/hand/right/input/joystick",
+          "parameters": {
+            "deadzone_pct": "10"
+          }
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/menu/in/MenuSelect"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/left/input/trigger"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/menu/in/MenuSelect"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/right/input/trigger"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/menu/in/MenuConfirm"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/right/input/trackpad"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/menu/in/MenuBack"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/right/input/application_menu"
+        },
+        {
+          "inputs": {
+            "click": {
+              "output": "/actions/menu/in/MenuPause"
+            }
+          },
+          "mode": "button",
+          "path": "/user/hand/left/input/application_menu"
+        }
+      ]
+    }
+  },
+  "category": "steamvr_input",
+  "controller_type": "holographic_controller",
+  "description": "Default VR layout for INFRA VR (Windows Mixed Reality)",
+  "name": "INFRA VR - Default Layout (WMR)",
+  "options": {},
+  "simulated_actions": []
 }

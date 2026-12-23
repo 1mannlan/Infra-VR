@@ -1,0 +1,40 @@
+name: Controller Profile Submission
+description: Submit calibrated grip offsets for a VR controller type in controller_profiles.txt
+title: "[Controller Profile]: "
+labels: ["enhancement", "controllers"]
+body:
+  - type: input
+    id: controller_type
+    attributes:
+      label: OpenVR Controller Type & Headset
+      description: E.g. oculus_touch (Quest 3), vive_controller (Vive Wands), hpmotioncontroller (Reverb G2)
+      placeholder: "oculus_touch (Meta Quest 3)"
+    validations:
+      required: true
+  - type: textarea
+    id: config_snippet
+    attributes:
+      label: Calibrated VR/config.txt Offset Lines
+      description: Paste the RightHand* / LeftHand* offset block saved after in-game Opposite-Hand Calibration Mode (Grip + A/X 1.0s on opposite controller) or the 3D Calibration Studio (F9 / Pause + Both Grips 1.0s).
+      placeholder: |
+        RightHandPosOffsetX=...
+        RightHandPosOffsetY=...
+        RightHandPosOffsetZ=...
+        RightHandAngOffsetX=...
+        RightHandAngOffsetY=...
+        RightHandAngOffsetZ=...
+        LeftHandPosOffsetX=...
+        LeftHandPosOffsetY=...
+        LeftHandPosOffsetZ=...
+        LeftHandAngOffsetX=...
+        LeftHandAngOffsetY=...
+        LeftHandAngOffsetZ=...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Binding & Ergonomics Notes
+      description: Any button/trackpad quirks noticed on this controller.
+    validations:
+      required: false

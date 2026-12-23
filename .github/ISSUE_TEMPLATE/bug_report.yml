@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a crash, rendering glitch, or map-specific issue in INFRA VR
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue in INFRA VR! Please fill out the details below so we can reproduce it cleanly.
+  - type: input
+    id: version
+    attributes:
+      label: Mod Version / Commit
+      description: Release tag (e.g. v0.2.0) or git commit hash
+      placeholder: v0.2.0
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Headset, Controllers & GPU
+      placeholder: "e.g. Valve Index / RTX 4080 (driver 566.x) / Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: runtime_dxvk
+    attributes:
+      label: SteamVR / OpenVR Runtime & DXVK Version
+      description: e.g. SteamVR 2.x (OpenVR) via Quest Link / Steam Link / Virtual Desktop; DXVK v3.1.1 (default) or v2.7.1 fallback
+      placeholder: "SteamVR 2.x (OpenVR) / DXVK v3.1.1"
+    validations:
+      required: false
+  - type: input
+    id: map_name
+    attributes:
+      label: INFRA Map Name (if in-game)
+      description: Output of `status` in the INFRA console (if applicable)
+      placeholder: "e.g. infra_c1_m1_office"
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description and exact steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: config_and_logs
+    attributes:
+      label: Relevant VR/config.txt Changes & Crash/Error/Debug Logs
+      description: Paste any modified VR/config.txt lines and excerpts from VR/infra_vr_error.log, VR/infra_vr_crash.log, or VR/infra_vr.log (when EnableDebugLog=true).
+    validations:
+      required: false

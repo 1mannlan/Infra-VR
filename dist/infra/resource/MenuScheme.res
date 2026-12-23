@@ -78,8 +78,7 @@ Scheme
 		FrameSystemButton.BgColor		"Blank"
 		FrameSystemButton.Icon			""
 		FrameSystemButton.DisabledIcon	""
-		FrameTitleBar.Font				"UiBold"		[$WIN32]
-		FrameTitleBar.Font				"DefaultLarge"	[$WIN32]
+		FrameTitleBar.Font				"MenuLarge"		[$WIN32]
 		FrameTitleBar.TextColor			"White"
 		FrameTitleBar.BgColor			"Blank"
 		FrameTitleBar.DisabledTextColor	"255 255 255 192"
@@ -128,7 +127,7 @@ Scheme
 		RichText.SelectedTextColor		"Black"
 		RichText.SelectedBgColor		"Orange"
 
-		ScrollBar.Wide					1
+		ScrollBar.Wide					"6"
 	  	ScrollBarNobBorder.Outer 			"Blank"
 		ScrollBarNobBorder.Inner 			"Blank"
 		ScrollBarNobBorderHover.Inner 			"Blank"
@@ -197,7 +196,7 @@ Scheme
 		INFRAOptionsCycleableButton.TextInset						"8"
 
 		INFRAOptionsCycleableButton.TextColor						"White"
-		INFRAOptionsCycleableButton.DisabledTextColor				"50 50 50 255"
+		INFRAOptionsCycleableButton.DisabledTextColor				"115 115 115 255"
 		INFRAOptionsCycleableButton.BgColor							"Blank"
 		INFRAOptionsCycleableButton.ArmedTextColor					"Black"
 		INFRAOptionsCycleableButton.ArmedBgColor					"White"
@@ -207,14 +206,14 @@ Scheme
 		INFRAOptionsSlider.DragIndicatorFont						"MenuLargeLight"
 		INFRAOptionsSlider.TrackWidthRatio							"2"
 		INFRAOptionsSlider.SliderInset								"8"
-		INFRAOptionsSlider.ThumbWidth								"1"
-		INFRAOptionsSlider.TrackHeight								"1"
+		INFRAOptionsSlider.ThumbWidth								"3"
+		INFRAOptionsSlider.TrackHeight								"2"
 		INFRAOptionsSlider.NobHeight								"16"
 		INFRAOptionsSlider.FgColor									"White"
 		INFRAOptionsSlider.BgColor									"Blank"
 		INFRAOptionsSlider.ArmedFgColor								"Black"
 		INFRAOptionsSlider.ArmedBgColor								"White"
-		INFRAOptionsSlider.DisabledFgColor							"50 50 50 255"
+		INFRAOptionsSlider.DisabledFgColor							"115 115 115 255"
 		INFRAOptionsSlider.DisabledBgColor							"Blank"
 
 		INFRAOptionsBind.BindLabelColor								"Black"
@@ -222,7 +221,7 @@ Scheme
 		INFRAOptionsBind.BindLabelYOffsetWithIcon					"-6"
 		INFRAOptionsBind.IconTallOffset								"-4"
 
-		INFRAMenuItemList.ScrollBarWidth							"1"
+		INFRAMenuItemList.ScrollBarWidth							"4"
 		INFRAMenuItemList.ScrollBarPaddingLeft						"19"
 		INFRAMenuItemList.ScrollBarPaddingRight						"20"
 		INFRAMenuItemList.ScrollBarBackgroundColor					"25 25 25 255"
@@ -290,7 +289,7 @@ Scheme
 				"name"		"SourceSansPro-Semibold"
 				"tall"		"28"
 				"antialias"	"1"
-				"dropshadow" "2"
+				"dropshadow" "1"
 				"mipmaps"	"1"
 			}
 			"2"
@@ -299,7 +298,7 @@ Scheme
 				"tall"		"28"
 				"weight"	"600"
 				"antialias"	"1"
-				"dropshadow" "2"
+				"dropshadow" "1"
 				"mipmaps"	"1"
 			}
 		}
@@ -385,30 +384,8 @@ Scheme
 
 		"2"
 		{
-			"font" "vgui/fonts/Source/SourceSansPro-Light.vfont"
-			"name" "SourceSansPro-Light"
-
-			"base"
-			{
-				"range" "0x0000 0x052F"
-			}
-		}
-
-		"3"
-		{
 			"font" "vgui/fonts/Source/SourceSansPro-Semibold.vfont"
 			"name" "SourceSansPro-Semibold"
-
-			"base"
-			{
-				"range" "0x0000 0x052F"
-			}
-		}
-
-		"4"
-		{
-			"font" "vgui/fonts/Source/SourceSansPro-Bold.vfont"
-			"name" "SourceSansPro-Bold"
 
 			"base"
 			{

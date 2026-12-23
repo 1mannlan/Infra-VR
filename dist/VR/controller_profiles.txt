@@ -1,95 +1,59 @@
 # Default hand offsets per controller type (SteamVR Prop_ControllerType_String).
-# IMPORTANT: Currently ONLY [knuckles] (Valve Index Controllers) has been calibrated.
-# All other controller profiles default to 0 and require quick in-game calibration
-# (hold L3+R3 0.8s -> hold Grip -> move real hand into natural grip -> release Grip).
-# Calibrated RightHand*/LeftHand* offsets from VR\config.txt are very welcome via Pull Request!
-# Only used when the key is NOT set in VR\config.txt. Calibration (L3+R3) writes to config.txt.
-# To return to these defaults: delete the *HandPosOffset*/*HandAngOffset* lines from config.txt.
+# Pre-calibrated profiles are included for [knuckles] (Valve Index) and [oculus_touch] (Meta Quest 3 / Touch).
+# All other controller types (e.g. [vive_controller], [vive_cosmos_controller],
+# [holographic_controller], [hpmotioncontroller]) automatically fall back to [default] (all 0)
+# and require quick in-game calibration
+# (hold opposite Grip+A/X for 1.0s -> align real hand while A freezes -> release A to preview / press A to re-freeze -> release Grip to save).
+# Calibrated [controller:<type>] sections from <INFRA>\VR\config.txt are very welcome via Pull Request!
+# Only used when the key is NOT set in VR\config.txt. Hand calibration writes per-controller [controller:<type>] sections to config.txt.
+# To return to these defaults: delete the [controller:<type>] section (or specific offset lines) from config.txt, or click Reset in the Hand Alignment panel.
 # Pos = cm (X fwd, Y right, Z up), Ang = deg (X pitch, Y yaw, Z roll)
 
 [knuckles]
-RightHandPosOffsetX=-6.51712
-RightHandPosOffsetY=-13.0169
-RightHandPosOffsetZ=1.78182
-RightHandAngOffsetX=76.5403
-RightHandAngOffsetY=-52.3633
-RightHandAngOffsetZ=-39.2774
-LeftHandPosOffsetX=-17.7951
-LeftHandPosOffsetY=-4.10349
-LeftHandPosOffsetZ=-2.752
-LeftHandAngOffsetX=69.491
-LeftHandAngOffsetY=-153.927
-LeftHandAngOffsetZ=-161.838
+RightHandPosOffsetX=-3.71905
+RightHandPosOffsetY=-8.34328
+RightHandPosOffsetZ=3.54497
+RightHandAngOffsetX=81.4102
+RightHandAngOffsetY=105.651
+RightHandAngOffsetZ=118.056
+LeftHandPosOffsetX=-17.8259
+LeftHandPosOffsetY=-5.84443
+LeftHandPosOffsetZ=-3.42885
+LeftHandAngOffsetX=57.3284
+LeftHandAngOffsetY=-158.917
+LeftHandAngOffsetZ=-164.59
+CameraPosOffsetX=2.10306
+CameraPosOffsetY=-2.42238
+CameraPosOffsetZ=1.56265
+CameraAngOffsetX=-6.04526
+CameraAngOffsetY=1.03649
+CameraAngOffsetZ=8.41033
+FlashlightPosOffsetX=0.450916
+FlashlightPosOffsetY=0.510191
+FlashlightPosOffsetZ=3.43376
+FlashlightAngOffsetX=-28.8815
+FlashlightAngOffsetY=17.5493
+FlashlightAngOffsetZ=-8.81133
+PhonePosOffsetX=-0.538793
+PhonePosOffsetY=-3.20553
+PhonePosOffsetZ=1.15621
+PhoneAngOffsetX=-1.27903
+PhoneAngOffsetY=-4.30856
+PhoneAngOffsetZ=-2.66932
 
 [oculus_touch]
-RightHandPosOffsetX=0
-RightHandPosOffsetY=0
-RightHandPosOffsetZ=0
-RightHandAngOffsetX=0
-RightHandAngOffsetY=0
-RightHandAngOffsetZ=0
-LeftHandPosOffsetX=0
-LeftHandPosOffsetY=0
-LeftHandPosOffsetZ=0
-LeftHandAngOffsetX=0
-LeftHandAngOffsetY=0
-LeftHandAngOffsetZ=0
-
-[vive_controller]
-RightHandPosOffsetX=0
-RightHandPosOffsetY=0
-RightHandPosOffsetZ=0
-RightHandAngOffsetX=0
-RightHandAngOffsetY=0
-RightHandAngOffsetZ=0
-LeftHandPosOffsetX=0
-LeftHandPosOffsetY=0
-LeftHandPosOffsetZ=0
-LeftHandAngOffsetX=0
-LeftHandAngOffsetY=0
-LeftHandAngOffsetZ=0
-
-[vive_cosmos_controller]
-RightHandPosOffsetX=0
-RightHandPosOffsetY=0
-RightHandPosOffsetZ=0
-RightHandAngOffsetX=0
-RightHandAngOffsetY=0
-RightHandAngOffsetZ=0
-LeftHandPosOffsetX=0
-LeftHandPosOffsetY=0
-LeftHandPosOffsetZ=0
-LeftHandAngOffsetX=0
-LeftHandAngOffsetY=0
-LeftHandAngOffsetZ=0
-
-[holographic_controller]
-RightHandPosOffsetX=0
-RightHandPosOffsetY=0
-RightHandPosOffsetZ=0
-RightHandAngOffsetX=0
-RightHandAngOffsetY=0
-RightHandAngOffsetZ=0
-LeftHandPosOffsetX=0
-LeftHandPosOffsetY=0
-LeftHandPosOffsetZ=0
-LeftHandAngOffsetX=0
-LeftHandAngOffsetY=0
-LeftHandAngOffsetZ=0
-
-[hpmotioncontroller]
-RightHandPosOffsetX=0
-RightHandPosOffsetY=0
-RightHandPosOffsetZ=0
-RightHandAngOffsetX=0
-RightHandAngOffsetY=0
-RightHandAngOffsetZ=0
-LeftHandPosOffsetX=0
-LeftHandPosOffsetY=0
-LeftHandPosOffsetZ=0
-LeftHandAngOffsetX=0
-LeftHandAngOffsetY=0
-LeftHandAngOffsetZ=0
+RightHandPosOffsetX=-11.3459
+RightHandPosOffsetY=-9.02811
+RightHandPosOffsetZ=2.71287
+RightHandAngOffsetX=71.5505
+RightHandAngOffsetY=8.25435
+RightHandAngOffsetZ=-0.583907
+LeftHandPosOffsetX=-16.5818
+LeftHandPosOffsetY=-9.73048
+LeftHandPosOffsetZ=-5.63164
+LeftHandAngOffsetX=80.0029
+LeftHandAngOffsetY=159.266
+LeftHandAngOffsetZ=172.484
 
 [default]
 RightHandPosOffsetX=0
@@ -104,3 +68,27 @@ LeftHandPosOffsetZ=0
 LeftHandAngOffsetX=0
 LeftHandAngOffsetY=0
 LeftHandAngOffsetZ=0
+CameraPosOffsetX=0
+CameraPosOffsetY=0
+CameraPosOffsetZ=0
+CameraAngOffsetX=0
+CameraAngOffsetY=0
+CameraAngOffsetZ=0
+FlashlightPosOffsetX=0
+FlashlightPosOffsetY=0
+FlashlightPosOffsetZ=0
+FlashlightAngOffsetX=0
+FlashlightAngOffsetY=0
+FlashlightAngOffsetZ=0
+FlashlightOverhandPosOffsetX=0
+FlashlightOverhandPosOffsetY=0
+FlashlightOverhandPosOffsetZ=0
+FlashlightOverhandAngOffsetX=0
+FlashlightOverhandAngOffsetY=0
+FlashlightOverhandAngOffsetZ=0
+PhonePosOffsetX=0
+PhonePosOffsetY=0
+PhonePosOffsetZ=0
+PhoneAngOffsetX=0
+PhoneAngOffsetY=0
+PhoneAngOffsetZ=0
