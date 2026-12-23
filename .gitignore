@@ -7,7 +7,9 @@
 /InfraVR/[Dd]ebug/
 /InfraVR/[Rr]elease/
 /InfraVR/Win32/
-/dxvk/build/
+_dxvk_cache/
+_deps_cache/
+thirdparty/steamaudio/lib/win32/phonon.dll
 !thirdparty/openvr/**
 
 # User-specific Visual Studio files
@@ -19,7 +21,7 @@
 *.VC.db
 *.VC.VC.opendb
 
-# Compiled intermediates & debug symbols (keep dist/bin/*.dll and *.lib tracked!)
+# Compiled intermediates & debug symbols
 *.obj
 *.pdb
 *.iobj
@@ -32,14 +34,40 @@
 *.lastbuildstate
 *.recipe
 
-# OS / Editor / Local Installer State / Diagnostic Logs / Release Archives
+# Build & large staging binaries copied at build/package/fetch time (keep dist/bin/openvr_api.dll tracked)
+dist/bin/d3d9.dll
+dist/bin/dxvk_d3d9.dll
+dist/bin/phonon.dll
+dist/optional/
+
+# Local review reports, logs, installer state & release archives
+/CODE_REVIEW*.md
 .DS_Store
 Thumbs.db
 *~
 dist/.infra_path.txt
 VR/finger_debug.txt
 VR/profile_*.txt
+VR/infra_vr.log
+VR/infra_vr_error.log
+VR/infra_vr_crash.log
+VR/disabled_features.txt
+VR/spatial_audio.log
+VR/vr_vprof.log
+VR/.trial_*
+infra/vr_vprof.log
 dist/VR/finger_debug.txt
 dist/VR/profile_*.txt
-_release_stage/
+dist/VR/infra_vr.log
+dist/VR/infra_vr_error.log
+dist/VR/infra_vr_crash.log
+dist/VR/disabled_features.txt
+dist/VR/spatial_audio.log
+dist/VR/vr_vprof.log
+dist/VR/.infra_vr_version
+dist/VR/.trial_*
+dist/infra/vr_vprof.log
+*.tmp
+*.tmp.*
+_release_stage*/
 *.zip

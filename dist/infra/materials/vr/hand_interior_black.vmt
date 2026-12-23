@@ -1,6 +1,6 @@
 "VertexLitGeneric"
 {
-	"$basetexture" "vgui/black"
+	"$basetexture" "vr/vr_black"
 	"$color2" "[0 0 0]"
 	"$phong" "0"
 	"$phongboost" "0"

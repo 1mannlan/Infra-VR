@@ -37,7 +37,7 @@ Scheme
 
 	//////////////////////// CRITICAL FONTS ////////////////////////////////
 	//
-	// Very specifc console optimization that precaches critical glyphs to prevent hitching.
+	// Very specific console optimization that precaches critical glyphs to prevent hitching.
 	// Adding descriptors here causes super costly memory font pages to be instantly built.
 	// CAUTION: Each descriptor could be up to N fonts, due to resolution, proportionality state, etc,
 	// so the font page explosion could be quite drastic.

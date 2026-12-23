@@ -1,0 +1,422 @@
+name: Infra-VR CI
+
+on:
+  push:
+    branches: [ main, dev, v0.2.0-dev ]
+  pull_request:
+    branches: [ main, dev, v0.2.0-dev ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - name: Validate OpenVR action manifest & controller bindings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools/gen_bindings.ps1 -CheckOnly
+
+      - name: Fetch and verify external binary dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools/fetch_deps.ps1
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools/fetch_deps.ps1 -CheckOnly
+
+      - name: Build Debug|x86
+        run: msbuild InfraVR.sln /p:Configuration=Debug /p:Platform=x86 /m /v:minimal
+
+      - name: Build Release|x86 & stage d3d9.dll
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          msbuild InfraVR.sln /p:Configuration=Release /p:Platform=x86 /m /v:minimal
+          Copy-Item -LiteralPath .\Release\d3d9.dll -Destination .\dist\bin\d3d9.dll -Force
+
+      - name: Run Offline Unit Tests (Release & Debug)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\Release\InfraVR_Tests.exe
+          .\Debug\InfraVR_Tests.exe
+
+      - name: Verify PE Security Hardening & Exports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -find "VC\Tools\MSVC\**\bin\Hostx64\x86\dumpbin.exe" | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin.exe not found" }
+          $out = (& $dumpbin /headers /exports /loadconfig .\Release\d3d9.dll) -join "`n"
+          if ($out -notmatch "Dynamic base") { throw "ASLR (DYNAMICBASE) missing" }
+          if ($out -notmatch "NX compatible") { throw "DEP (NXCOMPAT) missing" }
+          if ($out -notmatch "Control Flow Guard") { throw "CFG (/guard:cf) missing" }
+          if ($out -notmatch "(?m)^\s*[0-9A-Fa-f]*[1-9A-Fa-f][0-9A-Fa-f]*\s+Security Cookie\b") { throw "GS (/GS Security Cookie) missing" }
+          if ($out -notmatch "Safe Exception Handler Table") { throw "SafeSEH table missing" }
+          if ($out -notmatch "CET compatible") { throw "CETCOMPAT missing" }
+          if ($out -notmatch "Format: RSDS, \{?[0-9A-Fa-f-]+\}?, \d+, d3d9\.pdb(\r|\n|$)") { throw "Unexpected PDB debug directory format" }
+          if ($out -match "Format: RSDS, .+[\\/].+\.pdb") { throw "Local directory path leaked into PDB Debug Directory" }
+
+          [xml]$propsXml = Get-Content -LiteralPath .\Directory.Build.props
+          $sdlEnabled = @($propsXml.Project.ItemDefinitionGroup | ForEach-Object { $_.ClCompile.SDLCheck } | Where-Object { $_ -eq 'true' })
+          $gsEnabled = @($propsXml.Project.ItemDefinitionGroup | ForEach-Object { $_.ClCompile.BufferSecurityCheck } | Where-Object { $_ -eq 'true' })
+          if ($sdlEnabled.Count -eq 0) { throw "/sdl (<SDLCheck>true</SDLCheck>) missing in Directory.Build.props" }
+          if ($gsEnabled.Count -eq 0) { throw "/GS (<BufferSecurityCheck>true</BufferSecurityCheck>) missing in Directory.Build.props" }
+          [xml]$projXml = Get-Content -LiteralPath .\InfraVR\InfraVR.vcxproj
+          foreach ($node in @($projXml.SelectNodes("//*[local-name()='ClCompile'][*[local-name()='SDLCheck' and text()='false']]"))) {
+              $inc = $node.GetAttribute("Include")
+              if ($inc -notlike "*thirdparty\minhook\*") {
+                  throw "Unexpected SDLCheck=false override on $inc"
+              }
+          }
+          foreach ($node in @($projXml.SelectNodes("//*[local-name()='ClCompile'][*[local-name()='TreatWarningAsError' and text()='false']]"))) {
+              $inc = $node.GetAttribute("Include")
+              if ($inc -notlike "*thirdparty\minhook\*") {
+                  throw "Unexpected TreatWarningAsError=false override on $inc"
+              }
+          }
+          foreach ($node in @($projXml.SelectNodes("//*[local-name()='ClCompile'][*[local-name()='BufferSecurityCheck' and text()='false']]"))) {
+              $inc = $node.GetAttribute("Include")
+              throw "Forbidden BufferSecurityCheck=false override on $inc"
+          }
+          foreach ($node in @($projXml.SelectNodes("//*[local-name()='ClCompile'][*[local-name()='ControlFlowGuard' and text()='false']]"))) {
+              $inc = $node.GetAttribute("Include")
+              throw "Forbidden ControlFlowGuard=false override on $inc"
+          }
+
+          foreach ($exp in @(
+              "Direct3DShaderValidatorCreate9",
+              "PSGPError",
+              "PSGPSampleTexture",
+              "D3DPERF_BeginEvent",
+              "D3DPERF_EndEvent",
+              "D3DPERF_GetStatus",
+              "D3DPERF_QueryRepeatFrame",
+              "D3DPERF_SetMarker",
+              "D3DPERF_SetOptions",
+              "D3DPERF_SetRegion",
+              "DebugSetLevel",
+              "DebugSetMute",
+              "Direct3D9EnableMaximizedWindowedModeShim",
+              "Direct3DCreate9",
+              "Direct3DCreate9Ex"
+          )) {
+              if ($out -notmatch "(?m)\b$([regex]::Escape($exp))\b") { throw "Required export missing: $exp" }
+          }
+          Write-Host "[OK] PE hardening (/GS, /sdl, ASLR, DEP, CFG, SafeSEH, CETCOMPAT), stripped PDB path, and all 15 exports verified on Release\d3d9.dll"
+
+      - name: Verify package_release.bat & ZIP contents
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $verHeader = Get-Content -LiteralPath .\InfraVR\core\version.h -Raw
+          if ($verHeader -notmatch 'INFRA_VR_VERSION_MAJOR\s+(\d+)') { throw "Cannot parse MAJOR from version.h" }
+          $maj = $Matches[1]
+          if ($verHeader -notmatch 'INFRA_VR_VERSION_MINOR\s+(\d+)') { throw "Cannot parse MINOR from version.h" }
+          $min = $Matches[1]
+          if ($verHeader -notmatch 'INFRA_VR_VERSION_PATCH\s+(\d+)') { throw "Cannot parse PATCH from version.h" }
+          $pat = $Matches[1]
+
+          cmd /c package_release.bat
+          if ($LASTEXITCODE -ne 0) { throw "Default package_release.bat failed ($LASTEXITCODE)" }
+          $defaultZipPath = Join-Path $PWD "dist\Infra-VR-v${maj}.${min}.${pat}.zip"
+          if (-not (Test-Path -LiteralPath $defaultZipPath)) { throw "Default release ZIP not created: $defaultZipPath" }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($defaultZipPath)
+          try {
+              $rawEntries = @($zip.Entries | ForEach-Object { $_.FullName })
+          } finally {
+              $zip.Dispose()
+          }
+          foreach ($raw in $rawEntries) {
+              if ($raw.Contains('\')) { throw "Backslash path found inside release ZIP (violates POSIX ZIP spec): $raw" }
+          }
+          $entries = $rawEntries
+          foreach ($req in @(
+              "bin/d3d9.dll", "bin/dxvk_d3d9.dll", "bin/openvr_api.dll", "bin/phonon.dll",
+              "optional/dxvk-2.7.1/dxvk_d3d9.dll",
+              "STEAM_AUDIO_APACHE_2.0_LICENSE.txt", "STEAM_AUDIO_THIRDPARTY_LICENSES.txt",
+              "SOURCE_SDK_LICENSE.txt", "thirdpartylegalnotices.txt",
+              "LICENSE.txt", "THIRD_PARTY_LICENSES.md",
+              "VR/infra_vr_setup.ps1", "VR/config.txt", "VR/SteamVRActionManifest/action_manifest.json",
+              "infra/models/vr/battery_aa_single.mdl", "infra/models/vr/battery_d_single.mdl"
+          )) {
+              if ($entries -notcontains $req) { throw "Missing required ZIP entry: $req" }
+          }
+          foreach ($bad in $entries) {
+              if ($bad -match '\.log$' -or $bad -match '\.trial_' -or $bad -match 'disabled_features\.txt$' -or $bad -match '(?i)dsoal') {
+                  throw "Forbidden file found inside release ZIP: $bad"
+              }
+          }
+          Remove-Item -LiteralPath $defaultZipPath -Force
+
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -Version ci-test
+          if ($LASTEXITCODE -ne 0) { throw "Named package_release.ps1 -Version ci-test failed ($LASTEXITCODE)" }
+          $ciZipPath = Join-Path $PWD "dist\Infra-VR-ci-test.zip"
+          if (-not (Test-Path -LiteralPath $ciZipPath)) { throw "Named release ZIP not created: $ciZipPath" }
+          Remove-Item -LiteralPath $ciZipPath -Force
+
+          $PSNativeCommandUseErrorActionPreference = $false
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -Version "bad..ver"
+          if ($LASTEXITCODE -eq 0) { throw "package_release.ps1 should reject invalid version 'bad..ver'" }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -Version "bad;ver"
+          if ($LASTEXITCODE -eq 0) { throw "package_release.ps1 should reject invalid version 'bad;ver'" }
+          $global:LASTEXITCODE = 0
+          $PSNativeCommandUseErrorActionPreference = $true
+          Write-Host "[OK] package_release.bat (default) + package_release.ps1 -Version (named & negative), allowlist, and Steam Audio licenses verified"
+
+      - name: Installer, Launcher & Uninstaller Dry-Run (%TEMP% from packaged ZIP including ^, &, !, (x86))
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $parent = Join-Path $env:TEMP ("infra_vr_ci_" + [Guid]::NewGuid().ToString("N"))
+          $mockRoot = Join-Path $parent "Infra ^ & VR! (x86) Mock"
+          $stageDir = Join-Path $mockRoot "_vr_stage"
+          $inPlaceRoot = Join-Path $parent "InPlace ^ & VR! (x86) Mock"
+          $zipStagingPkg = Join-Path $PWD "dist\Infra-VR-ci-dryrun.zip"
+          try {
+              pwsh -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -Version ci-dryrun
+              if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zipStagingPkg)) {
+                  throw "Failed to build dry-run release ZIP: $zipStagingPkg"
+              }
+              Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+              New-Item -ItemType Directory -Force -Path (Join-Path $mockRoot "bin") | Out-Null
+              New-Item -ItemType Directory -Force -Path (Join-Path $mockRoot "infra\bin") | Out-Null
+              New-Item -ItemType Directory -Force -Path (Join-Path $mockRoot "infra\cfg") | Out-Null
+              New-Item -ItemType Directory -Force -Path (Join-Path $mockRoot "infra\resource") | Out-Null
+              New-Item -ItemType Directory -Force -Path (Join-Path $mockRoot "infra\materials\models\characters") | Out-Null
+              New-Item -ItemType Directory -Force -Path (Join-Path $mockRoot "infra\vgui\fonts") | Out-Null
+              New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+              New-Item -ItemType Directory -Force -Path $inPlaceRoot | Out-Null
+
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra.exe") -Value "mock-infra" -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "bin\d3d9.dll") -Value "orig-bin-d3d9" -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "bin\dxvk_d3d9.dll") -Value "orig-bin-dxvk" -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra\bin\d3d9.dll") -Value "orig-infra-d3d9" -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra\bin\dxvk_d3d9.dll") -Value "orig-infra-dxvk" -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra\cfg\video.txt") -Value '"mock_video" "1"' -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra\resource\MenuScheme.res") -Value '"mock_scheme" "1"' -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra\materials\models\characters\player_hands.vmt") -Value "orig-hands-vmt" -NoNewline
+              Set-Content -LiteralPath (Join-Path $mockRoot "infra\vgui\fonts\INFRAicons.vfont") -Value "orig-vfont" -NoNewline
+              [System.IO.Compression.ZipFile]::ExtractToDirectory($zipStagingPkg, $stageDir)
+
+              # In-place extraction inside <INFRA>\ must be rejected cleanly with actionable error message
+              Set-Content -LiteralPath (Join-Path $inPlaceRoot "infra.exe") -Value "mock-infra" -NoNewline
+              [System.IO.Compression.ZipFile]::ExtractToDirectory($zipStagingPkg, $inPlaceRoot)
+              $PSNativeCommandUseErrorActionPreference = $false
+              $inPlaceOut = (cmd /c "`"$inPlaceRoot\install_vr.bat`" --silent" 2>&1) -join "`n"
+              if ($LASTEXITCODE -eq 0) { throw "In-place install_vr.bat must fail with non-zero exit code" }
+              if ($inPlaceOut -notmatch 'extracted directly inside') { throw "Unexpected in-place failure message: $inPlaceOut" }
+
+              # Verify CRLF line endings on all shipped & build batch scripts (prevents cmd.exe goto-seek corruption on LF-only files)
+              $allBatFiles = @(Get-ChildItem -Path .\dist -Recurse -Filter *.bat -File) + @(Get-Item -LiteralPath .\build.bat, .\package_release.bat)
+              foreach ($batFile in $allBatFiles) {
+                  $rawBytes = [System.IO.File]::ReadAllBytes($batFile.FullName)
+                  for ($bi = 0; $bi -lt $rawBytes.Length; $bi++) {
+                      if ($rawBytes[$bi] -eq 0x0A -and ($bi -eq 0 -or $rawBytes[$bi - 1] -ne 0x0D)) {
+                          throw "LF-only line ending found in batch script: $($batFile.FullName)"
+                      }
+                  }
+              }
+
+              # CLI option validation, --help, unknown/empty-arg rejection, and safe INFRA_DIR handling
+              function Invoke-RawCmd([string]$rawArgs) {
+                  $psi = New-Object System.Diagnostics.ProcessStartInfo
+                  $psi.FileName = 'cmd.exe'
+                  $psi.Arguments = $rawArgs
+                  $psi.UseShellExecute = $false
+                  $psi.RedirectStandardOutput = $true
+                  $psi.RedirectStandardError = $true
+                  $p = [System.Diagnostics.Process]::Start($psi)
+                  $stdout = $p.StandardOutput.ReadToEnd()
+                  $stderr = $p.StandardError.ReadToEnd()
+                  $p.WaitForExit()
+                  return [pscustomobject]@{ Code = $p.ExitCode; Out = ($stdout + "`n" + $stderr) }
+              }
+              foreach ($batName in @("install_vr.bat", "start_infra_vr.bat", "uninstall_vr.bat")) {
+                  $pSp = "$stageDir\$batName"
+                  $rHelp = Invoke-RawCmd ('/c ""' + $pSp + '" --help"')
+                  if ($rHelp.Code -ne 0 -or $rHelp.Out -notmatch 'Usage:') { throw "$batName --help failed ($($rHelp.Code)): $($rHelp.Out)" }
+                  $rQHelp = Invoke-RawCmd ('/c ""' + $pSp + '" "--help""')
+                  if ($rQHelp.Code -ne 0 -or $rQHelp.Out -notmatch 'Usage:') { throw "$batName quoted --help failed ($($rQHelp.Code)): $($rQHelp.Out)" }
+                  $rChain = Invoke-RawCmd ('/c ""' + $pSp + '" --help && echo CHAIN_OK"')
+                  if ($rChain.Code -ne 0 -or $rChain.Out -notmatch '\bCHAIN_OK\b') { throw "$batName --help && echo CHAIN_OK failed ($($rChain.Code)): $($rChain.Out)" }
+                  $rBad = Invoke-RawCmd ('/c ""' + $pSp + '" --not-a-real-flag"')
+                  if ($rBad.Code -ne 1) { throw "$batName must reject unknown flag ($($rBad.Code)): $($rBad.Out)" }
+              }
+              $prevDir = $env:INFRA_DIR
+              try {
+                  $env:INFRA_DIR = 'C:\nonexistent" & echo INJECTED & rem '
+                  $rDir = Invoke-RawCmd ('/c ""' + $stageDir + '\start_infra_vr.bat" --dry-run"')
+                  if ($rDir.Out -match '\bINJECTED\b') {
+                      throw "INFRA_DIR env-var injection test failed ($($rDir.Code)): $($rDir.Out)"
+                  }
+              } finally {
+                  if ($null -eq $prevDir) { Remove-Item Env:INFRA_DIR -ErrorAction SilentlyContinue } else { $env:INFRA_DIR = $prevDir }
+              }
+              $rEmpty = Invoke-RawCmd ('/c ""' + $stageDir + '\start_infra_vr.bat" "" --dry-run"')
+              if ($rEmpty.Code -eq 0) { throw "start_infra_vr.bat must reject empty quoted arg before --dry-run: $($rEmpty.Out)" }
+              $global:LASTEXITCODE = 0
+              $PSNativeCommandUseErrorActionPreference = $true
+
+              cmd /c "`"$stageDir\install_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "First install_vr.bat --silent failed ($LASTEXITCODE)" }
+              # Repeat install must preserve backups!
+              cmd /c "`"$stageDir\install_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "Repeat install_vr.bat --silent failed ($LASTEXITCODE)" }
+
+              foreach ($rel in @(
+                  "bin\d3d9.dll", "bin\d3d9.dll.bak", "bin\dxvk_d3d9.dll.vr_bak", "infra\bin\d3d9.dll.vr_bak",
+                  "infra\bin\dxvk_d3d9.dll.vr_bak", "bin\dxvk_d3d9.dll", "bin\openvr_api.dll", "bin\phonon.dll",
+                  "VR\config.txt", "VR\.infra_vr_version", "VR\SteamVRActionManifest\action_manifest.json",
+                  "infra\materials\vr\vr_black.vtf", "infra\materials\vr\vr_white.vtf",
+                  "infra\custom\infra_vr\materials\models\characters\player_hands.vmt",
+                  "infra\materials\models\characters\player_hands.vmt.vr_bak",
+                  "infra\vgui\fonts\INFRAicons.vfont.vr_bak",
+                  "infra\cfg\video.txt.vr_bak", "infra\resource\MenuScheme.res.vr_bak"
+              )) {
+                  if (-not (Test-Path -LiteralPath (Join-Path $mockRoot $rel))) {
+                      throw "Expected installed file missing: $rel"
+                  }
+              }
+
+              # Preserve DXVK v2.7.1 fallback across install_vr.bat + start_infra_vr.bat --dry-run + detect desync & safe config parsing
+              $dxvk271 = Join-Path $stageDir "optional\dxvk-2.7.1\dxvk_d3d9.dll"
+              $installedDxvk = Join-Path $mockRoot "bin\dxvk_d3d9.dll"
+              $installedInfraDxvk = Join-Path $mockRoot "infra\bin\dxvk_d3d9.dll"
+              Copy-Item -LiteralPath $dxvk271 -Destination $installedDxvk -Force
+              $expected271Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dxvk271).Hash
+
+              # Before re-running install_vr.bat, bin\dxvk_d3d9.dll (v2.7.1) vs infra\bin\dxvk_d3d9.dll (v3.1.1) desync MUST trigger reinstall!
+              $desyncOut = (cmd /c "`"$stageDir\start_infra_vr.bat`" --dry-run" 2>&1) -join "`n"
+              if ($LASTEXITCODE -ne 0) { throw "DXVK desync dry-run failed ($LASTEXITCODE): $desyncOut" }
+              if ($desyncOut -notmatch 'Would run install_vr\.bat') { throw "start_infra_vr.bat failed to detect DXVK bin vs infra\bin desync: $desyncOut" }
+
+              cmd /c "`"$stageDir\install_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "DXVK v2.7.1 preservation install_vr.bat --silent failed ($LASTEXITCODE)" }
+              if ((Get-FileHash -Algorithm SHA256 -LiteralPath $installedDxvk).Hash -ne $expected271Hash) {
+                  throw "install_vr.bat overwrote optional DXVK v2.7.1 fallback in bin\dxvk_d3d9.dll!"
+              }
+              if ((Get-FileHash -Algorithm SHA256 -LiteralPath $installedInfraDxvk).Hash -ne $expected271Hash) {
+                  throw "install_vr.bat did not sync optional DXVK v2.7.1 fallback to infra\bin\dxvk_d3d9.dll!"
+              }
+
+              # Test both uncommented injection payload (ignored) and signed positive int (+9999 -> clamped to 3840)
+              Add-Content -LiteralPath (Join-Path $mockRoot "VR\config.txt") -Value "`r`nDesktopWindowWidth=+9999`r`nDesktopWindowWidth=9999 & echo INJECTED`r`nDesktopWindowHeight=100"
+              $launchOut = (cmd /c "`"$stageDir\start_infra_vr.bat`" --dry-run" 2>&1) -join "`n"
+              if ($LASTEXITCODE -ne 0) { throw "start_infra_vr.bat --dry-run failed ($LASTEXITCODE): $launchOut" }
+              if ($launchOut -match 'Would run install_vr\.bat') { throw "start_infra_vr.bat unexpectedly requested reinstall with DXVK v2.7.1 active: $launchOut" }
+              if ($launchOut -match '\bINJECTED\b') { throw "Command injection detected during start_infra_vr.bat config parsing: $launchOut" }
+              if ($launchOut -notmatch '-windowed -w 3840 -h 480 -nojoy -novid \+windows_speaker_config 0 \+snd_surround_speakers 0 \+snd_legacy_surround 0') { throw "start_infra_vr.bat launch args mismatch: $launchOut" }
+
+              # 1st uninstall
+              cmd /c "`"$stageDir\uninstall_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "First uninstall_vr.bat --silent failed ($LASTEXITCODE)" }
+
+              foreach ($gone in @(
+                  "bin\dxvk_d3d9.dll.vr_bak", "bin\openvr_api.dll", "bin\phonon.dll",
+                  "infra\materials\vr", "infra\models\vr", "infra\resource\CameraScheme.res",
+                  "infra\custom\infra_vr", "VR\.infra_vr_version", "platform\vgui\fonts\INFRAicons.vfont",
+                  "VR\SteamVRActionManifest", "infra\cfg\video.txt.vr_bak", "infra\resource\MenuScheme.res.vr_bak",
+                  "infra\bin\d3d9.dll.vr_bak", "infra\bin\dxvk_d3d9.dll.vr_bak",
+                  "infra\materials\models\characters\player_hands.vmt.vr_bak",
+                  "infra\vgui\fonts\INFRAicons.vfont.vr_bak"
+              )) {
+                  if (Test-Path -LiteralPath (Join-Path $mockRoot $gone)) {
+                      throw "File/folder was not removed by uninstall_vr.bat: $gone"
+                  }
+              }
+
+              # 2nd uninstall must NOT delete restored original files!
+              cmd /c "`"$stageDir\uninstall_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "Second uninstall_vr.bat --silent failed ($LASTEXITCODE)" }
+
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "bin\d3d9.dll") -Raw) -ne 'orig-bin-d3d9') {
+                  throw "bin\d3d9.dll backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "bin\dxvk_d3d9.dll") -Raw) -ne 'orig-bin-dxvk') {
+                  throw "bin\dxvk_d3d9.dll backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "infra\bin\d3d9.dll") -Raw) -ne 'orig-infra-d3d9') {
+                  throw "infra\bin\d3d9.dll backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "infra\bin\dxvk_d3d9.dll") -Raw) -ne 'orig-infra-dxvk') {
+                  throw "infra\bin\dxvk_d3d9.dll backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "infra\materials\models\characters\player_hands.vmt") -Raw) -ne 'orig-hands-vmt') {
+                  throw "player_hands.vmt backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "infra\vgui\fonts\INFRAicons.vfont") -Raw) -ne 'orig-vfont') {
+                  throw "INFRAicons.vfont backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "infra\cfg\video.txt") -Raw) -ne '"mock_video" "1"') {
+                  throw "video.txt backup was not cleanly preserved across 2nd uninstall"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $mockRoot "infra\resource\MenuScheme.res") -Raw) -ne '"mock_scheme" "1"') {
+                  throw "MenuScheme.res backup was not cleanly preserved across 2nd uninstall"
+              }
+
+              # Fresh install (no prior DLLs) + foreign infra\bin\d3d9.dll backup & preservation test
+              $freshRoot = Join-Path $parent "FreshMock"
+              $freshStage = Join-Path $freshRoot "_vr_stage"
+              New-Item -ItemType Directory -Force -Path (Join-Path $freshRoot "bin"), (Join-Path $freshRoot "infra\bin"), $freshStage | Out-Null
+              Set-Content -LiteralPath (Join-Path $freshRoot "infra.exe") -Value "mock-infra" -NoNewline
+              [System.IO.Compression.ZipFile]::ExtractToDirectory($zipStagingPkg, $freshStage)
+              cmd /c "`"$freshStage\install_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "Fresh install_vr.bat --silent failed ($LASTEXITCODE)" }
+              # Simulate user installing a foreign DLL (e.g. RTX Remix / ReShade) into infra\bin\d3d9.dll later, then re-running install_vr.bat
+              Set-Content -LiteralPath (Join-Path $freshRoot "infra\bin\d3d9.dll") -Value "foreign-remix-dll" -NoNewline
+              cmd /c "`"$freshStage\install_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "Repeat fresh install_vr.bat over foreign infra\bin\d3d9.dll failed ($LASTEXITCODE)" }
+              if (-not (Test-Path -LiteralPath (Join-Path $freshRoot "infra\bin\d3d9.dll.vr_bak"))) {
+                  throw "Repeat install_vr.bat failed to back up foreign infra\bin\d3d9.dll!"
+              }
+              # Newer foreign DLL replacing VR d3d9.dll while .vr_bak exists is preserved on uninstall
+              Set-Content -LiteralPath (Join-Path $freshRoot "infra\bin\d3d9.dll") -Value "newer-foreign-dll" -NoNewline
+              cmd /c "`"$freshStage\uninstall_vr.bat`" --silent"
+              if ($LASTEXITCODE -ne 0) { throw "Fresh uninstall_vr.bat --silent failed ($LASTEXITCODE)" }
+              if (Test-Path -LiteralPath (Join-Path $freshRoot "bin\d3d9.dll")) {
+                  throw "Fresh uninstall did not remove VR bin\d3d9.dll"
+              }
+              if (Test-Path -LiteralPath (Join-Path $freshRoot "bin\dxvk_d3d9.dll")) {
+                  throw "Fresh uninstall did not remove VR bin\dxvk_d3d9.dll"
+              }
+              if ((Get-Content -LiteralPath (Join-Path $freshRoot "infra\bin\d3d9.dll") -Raw) -ne 'newer-foreign-dll' -or
+                  -not (Test-Path -LiteralPath (Join-Path $freshRoot "infra\bin\d3d9.dll.vr_bak"))) {
+                  throw "uninstall_vr.bat did not preserve newer foreign infra\bin\d3d9.dll + backup!"
+              }
+              Write-Host "[OK] Installer, launcher, CRLF, DXVK v2.7.1, fresh install, foreign-DLL preserve, and 2nd uninstaller dry-runs passed cleanly"
+          } finally {
+              if (Test-Path -LiteralPath $zipStagingPkg) {
+                  Remove-Item -LiteralPath $zipStagingPkg -Force -ErrorAction SilentlyContinue
+              }
+              if (Test-Path -LiteralPath $parent) {
+                  Remove-Item -LiteralPath $parent -Recurse -Force -ErrorAction SilentlyContinue
+              }
+          }

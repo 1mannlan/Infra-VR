@@ -15,183 +15,37 @@
 
 typedef float vec_t;
 
-
-class Vector2D
-{
-public:
-	// Members
-	vec_t x, y;
-
-	// Construction/destruction
-	Vector2D(void);
-	Vector2D(vec_t X, vec_t Y);
-	Vector2D(const float *pFloat);
-
-	// Initialization
-	void Init(vec_t ix = 0.0f, vec_t iy = 0.0f);
-
-	// Got any nasty NAN's?
-	bool IsValid() const;
-
-	// array access...
-	vec_t operator[](int i) const;
-	vec_t &operator[](int i);
-
-	// Base address...
-	vec_t *Base();
-	vec_t const *Base() const;
-
-	// Initialization methods
-	void Random(float minVal, float maxVal);
-
-	// equality
-	bool operator==(const Vector2D &v) const;
-	bool operator!=(const Vector2D &v) const;
-
-	// arithmetic operations
-	Vector2D &operator+=(const Vector2D &v);
-	Vector2D &operator-=(const Vector2D &v);
-	Vector2D &operator*=(const Vector2D &v);
-	Vector2D &operator*=(float s);
-	Vector2D &operator/=(const Vector2D &v);
-	Vector2D &operator/=(float s);
-
-	// negate the Vector2D components
-	void	Negate();
-
-	// Get the Vector2D's magnitude.
-	vec_t	Length() const;
-
-	// Get the Vector2D's magnitude squared.
-	vec_t	LengthSqr(void) const;
-
-	// return true if this vector is (0,0) within tolerance
-	bool IsZero(float tolerance = 0.01f) const
-	{
-		return (x > -tolerance && x < tolerance &&
-			y > -tolerance && y < tolerance);
-	}
-
-	// Normalize in place and return the old length.
-	vec_t	NormalizeInPlace();
-
-	// Compare length.
-	bool	IsLengthGreaterThan(float val) const;
-	bool	IsLengthLessThan(float val) const;
-
-	// Get the distance from this Vector2D to the other one.
-	vec_t	DistTo(const Vector2D &vOther) const;
-
-	// Get the distance from this Vector2D to the other one squared.
-	vec_t	DistToSqr(const Vector2D &vOther) const;
-
-	// Copy
-	void	CopyToArray(float *rgfl) const;
-
-	// Multiply, add, and assign to this (ie: *this = a + b * scalar). This
-	// is about 12% faster than the actual Vector2D equation (because it's done per-component
-	// rather than per-Vector2D).
-	void	MulAdd(const Vector2D &a, const Vector2D &b, float scalar);
-
-	// Dot product.
-	vec_t	Dot(const Vector2D &vOther) const;
-
-	// assignment
-	Vector2D &operator=(const Vector2D &vOther);
-
-#ifndef VECTOR_NO_SLOW_OPERATIONS
-	// copy constructors
-	Vector2D(const Vector2D &vOther);
-
-	// arithmetic operations
-	Vector2D	operator-(void) const;
-
-	Vector2D	operator+(const Vector2D &v) const;
-	Vector2D	operator-(const Vector2D &v) const;
-	Vector2D	operator*(const Vector2D &v) const;
-	Vector2D	operator/(const Vector2D &v) const;
-	Vector2D	operator*(float fl) const;
-	Vector2D	operator/(float fl) const;
-
-	// Cross product between two vectors.
-	Vector2D	Cross(const Vector2D &vOther) const;
-
-	// Returns a Vector2D with the min or max in X, Y, and Z.
-	Vector2D	Min(const Vector2D &vOther) const;
-	Vector2D	Max(const Vector2D &vOther) const;
-
-#else
-
-private:
-	// No copy constructors allowed if we're in optimal mode
-	Vector2D(const Vector2D &vOther);
-#endif
-};
-
-class VectorByValue;
-
 class Vector
 {
 public:
-	// Members
-	vec_t x, y, z;
+	// Members (zero-initialized by default so Vector v{} is guaranteed initialized in C++17)
+	vec_t x = 0.0f;
+	vec_t y = 0.0f;
+	vec_t z = 0.0f;
 
 	// Construction/destruction:
-	Vector(void);
+	Vector(void) = default;
 	Vector(vec_t X, vec_t Y, vec_t Z);
 	explicit Vector(vec_t XYZ); ///< broadcast initialize
 
 	// Initialization
 	void Init(vec_t ix = 0.0f, vec_t iy = 0.0f, vec_t iz = 0.0f);
-	// TODO (Ilya): Should there be an init that takes a single float for consistency?
-
-   // Got any nasty NAN's?
-	bool IsValid() const;
-	void Invalidate();
 
 	// array access...
 	vec_t operator[](int i) const;
 	vec_t &operator[](int i);
 
-	// Base address...
-	vec_t *Base();
-	vec_t const *Base() const;
-
-	// Cast to Vector2D...
-	Vector2D &AsVector2D();
-	const Vector2D &AsVector2D() const;
-
-	// Initialization methods
-	void Random(vec_t minVal, vec_t maxVal);
-	inline void Zero(); ///< zero out a vector
-
-	// equality
-	bool operator==(const Vector &v) const;
-	bool operator!=(const Vector &v) const;
-
 	// arithmetic operations
 	FORCEINLINE Vector &operator+=(const Vector &v);
 	FORCEINLINE Vector &operator-=(const Vector &v);
-	FORCEINLINE Vector &operator*=(const Vector &v);
 	FORCEINLINE Vector &operator*=(float s);
-	FORCEINLINE Vector &operator/=(const Vector &v);
 	FORCEINLINE Vector &operator/=(float s);
-	FORCEINLINE Vector &operator+=(float fl); ///< broadcast add
-	FORCEINLINE Vector &operator-=(float fl); ///< broadcast sub			
-
-// negate the vector components
-	void	Negate();
-
-	// Get the vector's magnitude.
-	inline vec_t	Length() const;
 
 	// Get the vector's magnitude squared.
 	FORCEINLINE vec_t LengthSqr(void) const
 	{
 		return (x * x + y * y + z * z);
 	}
-
-	
 
 	// return true if this vector is (0,0,0) within tolerance
 	bool IsZero(float tolerance = 0.01f) const
@@ -201,21 +55,6 @@ public:
 			z > -tolerance && z < tolerance);
 	}
 
-
-	vec_t	NormalizeInPlace();
-	Vector	Normalized() const;
-	bool	IsLengthGreaterThan(float val) const;
-	bool	IsLengthLessThan(float val) const;
-
-	// check if a vector is within the box defined by two other vectors
-	FORCEINLINE bool WithinAABox(Vector const &boxmin, Vector const &boxmax);
-
-	// Get the distance from this vector to the other one.
-	vec_t	DistTo(const Vector &vOther) const;
-
-	// Get the distance from this vector to the other one squared.
-	// NJS: note, VC wasn't inlining it correctly in several deeply nested inlines due to being an 'out of line' inline.  
-	// may be able to tidy this up after switching to VC7
 	FORCEINLINE vec_t DistToSqr(const Vector &vOther) const
 	{
 		Vector delta;
@@ -227,47 +66,17 @@ public:
 		return delta.LengthSqr();
 	}
 
-	// Copy
-	void	CopyToArray(float *rgfl) const;
-
-	// Multiply, add, and assign to this (ie: *this = a + b * scalar). This
-	// is about 12% faster than the actual vector equation (because it's done per-component
-	// rather than per-vector).
-	void	MulAdd(const Vector &a, const Vector &b, float scalar);
-
-	// Dot product.
-	vec_t	Dot(const Vector &vOther) const;
-
 	// assignment
 	Vector &operator=(const Vector &vOther);
 
-	// 2d
-	vec_t	Length2D(void) const;
-	vec_t	Length2DSqr(void) const;
-
-	operator VectorByValue &() { return *((VectorByValue *)(this)); }
-	operator const VectorByValue &() const { return *((const VectorByValue *)(this)); }
-
 #ifndef VECTOR_NO_SLOW_OPERATIONS
-	// copy constructors
-//	Vector(const Vector &vOther);
-
-	// arithmetic operations
 	Vector	operator-(void) const;
 
 	Vector	operator+(const Vector &v) const;
 	Vector	operator-(const Vector &v) const;
 	Vector	operator*(const Vector &v) const;
-	Vector	operator/(const Vector &v) const;
 	Vector	operator*(float fl) const;
 	Vector	operator/(float fl) const;
-
-	// Cross product between two vectors.
-	Vector	Cross(const Vector &vOther) const;
-
-	// Returns a vector with the min or max in X, Y, and Z.
-	Vector	Min(const Vector &vOther) const;
-	Vector	Max(const Vector &vOther) const;
 
 #else
 
@@ -282,15 +91,9 @@ inline void Vector::Init(vec_t ix, vec_t iy, vec_t iz)
 	x = ix; y = iy; z = iz;
 }
 
-
-inline Vector::Vector(void)
+FORCEINLINE Vector::Vector(vec_t XYZ)
 {
-#ifdef _DEBUG
-#ifdef VECTOR_PARANOIA
-	// Initialize to NAN to catch errors
-	x = y = z = VEC_T_NAN;
-#endif
-#endif
+	x = y = z = XYZ;
 }
 
 FORCEINLINE Vector::Vector(vec_t X, vec_t Y, vec_t Z)
@@ -308,19 +111,10 @@ inline vec_t Vector::operator[](int i) const
 	return ((vec_t *)this)[i];
 }
 
-class VectorByValue : public Vector
-{
-public:
-	// Construction/destruction:
-	VectorByValue(void) : Vector() {}
-	VectorByValue(vec_t X, vec_t Y, vec_t Z) : Vector(X, Y, Z) {}
-	VectorByValue(const VectorByValue &vOther) { *this = vOther; }
-};
-
 class ALIGN16 VectorAligned : public Vector
 {
 public:
-	inline VectorAligned(void) {};
+	inline VectorAligned(void) = default;
 	inline VectorAligned(vec_t X, vec_t Y, vec_t Z)
 	{
 		Init(X, Y, Z);
@@ -347,7 +141,7 @@ public:
 	}
 
 #endif
-	float w;	// this space is used anyway
+	float w = 0.0f;	// this space is used anyway
 } ALIGN16_POST;
 
 
@@ -365,14 +159,9 @@ FORCEINLINE void VectorSubtract(const Vector &a, const Vector &b, Vector &c)
 	c.z = a.z - b.z;
 }
 
-inline unsigned long &FloatBits(vec_t &f)
-{
-	return *reinterpret_cast<unsigned long *>(&f);
-}
-
 inline bool IsFinite(vec_t f)
 {
-	return ((FloatBits(f) & 0x7F800000) != 0x7F800000);
+	return std::isfinite(f);
 }
 
 FORCEINLINE void VectorMultiply(const Vector &a, vec_t b, Vector &c)
@@ -455,24 +244,20 @@ struct matrix3x4_t
 		return m_matrix[i];
 	}
 
-	float m_matrix[3][4];
+	float m_matrix[3][4]{};
 
 	float* Base() { return &m_matrix[0][0]; }
 	const float* Base() const { return &m_matrix[0][0]; }
 
 };
 
-class Vector4D;
-class VPlane;
 class QAngle;
 
 class VMatrix
 {
 public:
 
-	VMatrix()
-	{
-	}
+	VMatrix() = default;
 
 	VMatrix(
 		vec_t m00, vec_t m01, vec_t m02, vec_t m03,
@@ -488,14 +273,6 @@ public:
 			m30, m31, m32, m33
 		);
 	}
-
-	// Creates a matrix where the X axis = forward
-	// the Y axis = left, and the Z axis = up
-	VMatrix(const Vector &forward, const Vector &left, const Vector &up);
-	VMatrix(const Vector &forward, const Vector &left, const Vector &up, const Vector &translation);
-
-	// Construct from a 3x4 matrix
-	VMatrix(const matrix3x4_t &matrix3x4);
 
 	// Set the values in the matrix.
 	void		Init(
@@ -526,10 +303,6 @@ public:
 		m[3][3] = m33;
 	}
 
-
-	// Initialize from a 3x4
-	void		Init(const matrix3x4_t &matrix3x4);
-
 	// array access
 	inline float *operator[](int i)
 	{
@@ -541,194 +314,11 @@ public:
 		return m[i];
 	}
 
-	// Get a pointer to m[0][0]
-	inline float *Base()
-	{
-		return &m[0][0];
-	}
-
-	inline const float *Base() const
-	{
-		return &m[0][0];
-	}
-
-	void		SetLeft(const Vector &vLeft);
-	void		SetUp(const Vector &vUp);
-	void		SetForward(const Vector &vForward);
-
-	void		GetBasisVectors(Vector &vForward, Vector &vLeft, Vector &vUp) const;
-	void		SetBasisVectors(const Vector &vForward, const Vector &vLeft, const Vector &vUp);
-
-	// Get/set the translation.
-	Vector &GetTranslation(Vector &vTrans) const;
-	void		SetTranslation(const Vector &vTrans);
-
-	void		PreTranslate(const Vector &vTrans);
-	void		PostTranslate(const Vector &vTrans);
-
-	const matrix3x4_t &As3x4() const;
-	void		CopyFrom3x4(const matrix3x4_t &m3x4);
-	void		Set3x4(matrix3x4_t &matrix3x4) const;
-
-	bool		operator==(const VMatrix &src) const;
-	bool		operator!=(const VMatrix &src) const { return !(*this == src); }
-
-#ifndef VECTOR_NO_SLOW_OPERATIONS
-	// Access the basis vectors.
-	Vector		GetLeft() const;
-	Vector		GetUp() const;
-	Vector		GetForward() const;
-	Vector		GetTranslation() const;
-#endif
-
-
-	// Matrix->vector operations.
-public:
-	// Multiply by a 3D vector (same as operator*).
-	void		V3Mul(const Vector &vIn, Vector &vOut) const;
-
-	// Multiply by a 4D vector.
-	void		V4Mul(const Vector4D &vIn, Vector4D &vOut) const;
-
-#ifndef VECTOR_NO_SLOW_OPERATIONS
-	// Applies the rotation (ignores translation in the matrix). (This just calls VMul3x3).
-	Vector		ApplyRotation(const Vector &vVec) const;
-
-	// Multiply by a vector (divides by w, assumes input w is 1).
 	Vector		operator*(const Vector &vVec) const;
 
-	// Multiply by the upper 3x3 part of the matrix (ie: only apply rotation).
-	Vector		VMul3x3(const Vector &vVec) const;
-
-	// Apply the inverse (transposed) rotation (only works on pure rotation matrix)
-	Vector		VMul3x3Transpose(const Vector &vVec) const;
-
-	// Multiply by the upper 3 rows.
-	Vector		VMul4x3(const Vector &vVec) const;
-
-	// Apply the inverse (transposed) transformation (only works on pure rotation/translation)
-	Vector		VMul4x3Transpose(const Vector &vVec) const;
-#endif
-
-
-	// Matrix->plane operations.
-public:
-	// Transform the plane. The matrix can only contain translation and rotation.
-	void		TransformPlane(const VPlane &inPlane, VPlane &outPlane) const;
-
-#ifndef VECTOR_NO_SLOW_OPERATIONS
-	// Just calls TransformPlane and returns the result.
-	VPlane		operator*(const VPlane &thePlane) const;
-#endif
-
-	// Matrix->matrix operations.
-public:
-
-	VMatrix &operator=(const VMatrix &mOther);
-
-	// Multiply two matrices (out = this * vm).
-	void		MatrixMul(const VMatrix &vm, VMatrix &out) const
-	{
-		out.Init(
-			m[0][0]*vm.m[0][0] + m[0][1]*vm.m[1][0] + m[0][2]*vm.m[2][0] + m[0][3]*vm.m[3][0],
-			m[0][0]*vm.m[0][1] + m[0][1]*vm.m[1][1] + m[0][2]*vm.m[2][1] + m[0][3]*vm.m[3][1],
-			m[0][0]*vm.m[0][2] + m[0][1]*vm.m[1][2] + m[0][2]*vm.m[2][2] + m[0][3]*vm.m[3][2],
-			m[0][0]*vm.m[0][3] + m[0][1]*vm.m[1][3] + m[0][2]*vm.m[2][3] + m[0][3]*vm.m[3][3],
-
-			m[1][0]*vm.m[0][0] + m[1][1]*vm.m[1][0] + m[1][2]*vm.m[2][0] + m[1][3]*vm.m[3][0],
-			m[1][0]*vm.m[0][1] + m[1][1]*vm.m[1][1] + m[1][2]*vm.m[2][1] + m[1][3]*vm.m[3][1],
-			m[1][0]*vm.m[0][2] + m[1][1]*vm.m[1][2] + m[1][2]*vm.m[2][2] + m[1][3]*vm.m[3][2],
-			m[1][0]*vm.m[0][3] + m[1][1]*vm.m[1][3] + m[1][2]*vm.m[2][3] + m[1][3]*vm.m[3][3],
-
-			m[2][0]*vm.m[0][0] + m[2][1]*vm.m[1][0] + m[2][2]*vm.m[2][0] + m[2][3]*vm.m[3][0],
-			m[2][0]*vm.m[0][1] + m[2][1]*vm.m[1][1] + m[2][2]*vm.m[2][1] + m[2][3]*vm.m[3][1],
-			m[2][0]*vm.m[0][2] + m[2][1]*vm.m[1][2] + m[2][2]*vm.m[2][2] + m[2][3]*vm.m[3][2],
-			m[2][0]*vm.m[0][3] + m[2][1]*vm.m[1][3] + m[2][2]*vm.m[2][3] + m[2][3]*vm.m[3][3],
-
-			m[3][0]*vm.m[0][0] + m[3][1]*vm.m[1][0] + m[3][2]*vm.m[2][0] + m[3][3]*vm.m[3][0],
-			m[3][0]*vm.m[0][1] + m[3][1]*vm.m[1][1] + m[3][2]*vm.m[2][1] + m[3][3]*vm.m[3][1],
-			m[3][0]*vm.m[0][2] + m[3][1]*vm.m[1][2] + m[3][2]*vm.m[2][2] + m[3][3]*vm.m[3][2],
-			m[3][0]*vm.m[0][3] + m[3][1]*vm.m[1][3] + m[3][2]*vm.m[2][3] + m[3][3]*vm.m[3][3]
-		);
-	}
-
-	// Add two matrices.
-	const VMatrix &operator+=(const VMatrix &other);
-
-#ifndef VECTOR_NO_SLOW_OPERATIONS
-	// Just calls MatrixMul and returns the result.	
-	VMatrix		operator*(const VMatrix &mOther) const;
-
-	// Add/Subtract two matrices.
-	VMatrix		operator+(const VMatrix &other) const;
-	VMatrix		operator-(const VMatrix &other) const;
-
-	// Negation.
-	VMatrix		operator-() const;
-
-	// Return inverse matrix. Be careful because the results are undefined 
-	// if the matrix doesn't have an inverse (ie: InverseGeneral returns false).
-	VMatrix		operator~() const;
-#endif
-
-	// Matrix operations.
-public:
-	// Set to identity.
-	void		Identity();
-
-	bool		IsIdentity() const;
-
-	// Setup a matrix for origin and angles.
-	void		SetupMatrixOrgAngles(const Vector &origin, const QAngle &vAngles);
-
-	// Setup a matrix for angles and no translation.
-	void		SetupMatrixAngles(const QAngle &vAngles);
-
-	// General inverse. This may fail so check the return!
-	bool		InverseGeneral(VMatrix &vInverse) const;
-
-	// Does a fast inverse, assuming the matrix only contains translation and rotation.
-	void		InverseTR(VMatrix &mRet) const;
-
-	// Usually used for debug checks. Returns true if the upper 3x3 contains
-	// unit vectors and they are all orthogonal.
-	bool		IsRotationMatrix() const;
-
-#ifndef VECTOR_NO_SLOW_OPERATIONS
-	// This calls the other InverseTR and returns the result.
-	VMatrix		InverseTR() const;
-
-	// Get the scale of the matrix's basis vectors.
-	Vector		GetScale() const;
-
-	// (Fast) multiply by a scaling matrix setup from vScale.
-	VMatrix		Scale(const Vector &vScale);
-
-	// Normalize the basis vectors.
-	VMatrix		NormalizeBasisVectors() const;
-
-	// Transpose.
-	VMatrix		Transpose() const;
-
-	// Transpose upper-left 3x3.
-	VMatrix		Transpose3x3() const;
-#endif
-
-public:
 	// The matrix.
-	vec_t		m[4][4];
+	vec_t		m[4][4]{};
 };
-
-inline const matrix3x4_t& VMatrix::As3x4() const
-{
-	return *((const matrix3x4_t*)this);
-}
-
-/*inline matrix3x4_t& VMatrix::As3x4()
-{
-	return *((matrix3x4_t*)this);
-}*/
-
 
 inline Vector VMatrix::operator*(const Vector& vVec) const
 {
@@ -781,6 +371,11 @@ inline Vector Vector::operator-(void) const
 
 FORCEINLINE void VectorDivide(const Vector &a, vec_t b, Vector &c)
 {
+	if (!std::isfinite(b) || std::fabs(b) <= 1e-12f)
+	{
+		c.x = c.y = c.z = 0.0f;
+		return;
+	}
 	vec_t oob = 1.0f / b;
 	c.x = a.x * oob;
 	c.y = a.y * oob;
@@ -823,6 +418,11 @@ FORCEINLINE  Vector &Vector::operator*=(float fl)
 
 FORCEINLINE  Vector &Vector::operator/=(float fl)
 {
+	if (!std::isfinite(fl) || std::fabs(fl) <= 1e-12f)
+	{
+		x = y = z = 0.0f;
+		return *this;
+	}
 	float oofl = 1.0f / fl;
 	x *= oofl;
 	y *= oofl;
@@ -880,32 +480,31 @@ inline vec_t VectorLength(const Vector &v)
 inline vec_t VectorNormalize(Vector &v)
 {
 	vec_t l = VectorLength(v);
-	if (l != 0.0f)
+	if (std::isfinite(l) && l > 1e-12f)
 	{
 		v /= l;
+		return l;
 	}
-	else
-	{
-		v.x = v.y = 0.0f; v.z = 1.0f;
-	}
-	return l;
+	v.x = v.y = 0.0f;
+	v.z = 1.0f;
+	return 0.0f;
 }
 
 inline Vector VectorRotate(const Vector &v, const Vector &k, float degrees)
 {
 	// Rodrigues rotation
-	float radians = degrees * 3.14159265 / 180;
+	float radians = degrees * (3.14159265f / 180.0f);
 
 	Vector crossProduct;
 	CrossProduct(k, v, crossProduct);
 
-	return v*cos(radians) + crossProduct * sin(radians) + k * DotProduct(k,v) * (1-cos(radians));
+	return v * std::cos(radians) + crossProduct * std::sin(radians) + k * DotProduct(k, v) * (1.0f - std::cos(radians));
 }
 
 inline void VectorPivotXY(Vector &point, const Vector &pivot, float degrees)
 {
-	float s = sin(degrees * 3.14159265 / 180);
-	float c = cos(degrees * 3.14159265 / 180);
+	float s = std::sin(degrees * (3.14159265f / 180.0f));
+	float c = std::cos(degrees * (3.14159265f / 180.0f));
 	point.x -= pivot.x;
 	point.y -= pivot.y;
 	float xnew = point.x * c - point.y * s;
@@ -914,73 +513,38 @@ inline void VectorPivotXY(Vector &point, const Vector &pivot, float degrees)
 	point.y = ynew + pivot.y;
 }
 
-class QAngleByValue;
-
-typedef float vec_t;
-
 class QAngle
 {
 public:
 	// Members
-	vec_t x, y, z;
+	vec_t x = 0.0f;
+	vec_t y = 0.0f;
+	vec_t z = 0.0f;
 
 	// Construction/destruction
-	QAngle();
+	QAngle() = default;
 	QAngle(vec_t X, vec_t Y, vec_t Z);
 	//	QAngle(RadianEuler const &angles);	// evil auto type promotion!!!
 
-	// Allow pass-by-value
-	operator QAngleByValue &() { return *((QAngleByValue *)(this)); }
-	operator const QAngleByValue &() const { return *((const QAngleByValue *)(this)); }
-
 	// Initialization
 	void Init(vec_t ix = 0.0f, vec_t iy = 0.0f, vec_t iz = 0.0f);
-	void Random(vec_t minVal, vec_t maxVal);
-
-	// Got any nasty NAN's?
-	bool IsValid() const;
-	void Invalidate();
 
 	// array access...
 	vec_t operator[](int i) const;
 	vec_t &operator[](int i);
 
-	// Base address...
-	vec_t *Base();
-	vec_t const *Base() const;
-
 	// equality
-	bool operator==(const QAngle &v) const;
 	bool operator!=(const QAngle &v) const;
 
-	// arithmetic operations
-	QAngle &operator+=(const QAngle &v);
-	QAngle &operator-=(const QAngle &v);
-	QAngle &operator*=(float s);
-	QAngle &operator/=(float s);
-
-	// Get the vector's magnitude.
-	vec_t	Length() const;
-	vec_t	LengthSqr() const;
-
 	void Normalize();
-
-	// negate the QAngle components
-	//void	Negate(); 
 
 	// No assignment operators either...
 	QAngle &operator=(const QAngle &src);
 
 #ifndef VECTOR_NO_SLOW_OPERATIONS
-	// copy constructors
-
-	// arithmetic operations
 	QAngle	operator-(void) const;
-
 	QAngle	operator+(const QAngle &v) const;
 	QAngle	operator-(const QAngle &v) const;
-	QAngle	operator*(float fl) const;
-	QAngle	operator/(float fl) const;
 #else
 
 private:
@@ -996,15 +560,8 @@ private:
 
 
 
-inline QAngle::QAngle()
-{
-#ifdef _DEBUG
-#ifdef VECTOR_PARANOIA
-	// Initialize to NAN to catch errors
-	x = y = z = VEC_T_NAN;
-#endif
-#endif
-}
+static_assert(sizeof(Vector) == 12, "Vector ABI size must be 12 bytes");
+static_assert(sizeof(matrix3x4_t) == 48, "matrix3x4_t ABI size must be 48 bytes");
 
 inline void QAngle::Init(vec_t ix, vec_t iy, vec_t iz)
 {
@@ -1062,16 +619,10 @@ inline bool QAngle::operator!=(const QAngle& src) const
 	return (src.x != this->x) || (src.y != this->y) || (src.z != this->z);
 }
 
-/*inline QAngle& QAngle::operator+=(const QAngle& v)
+inline float AngleNormalize(float angle)
 {
-	QAngle res;
-	res.x = x + v.x;
-	res.y = y + v.y;
-	res.z = z + v.z;
-	return res;
-}*/
-
-inline float AngleNormalize(float angle) {
+	if (!std::isfinite(angle))
+		return 0.0f;
 	angle = std::fmod(angle, 360.0f);
 	if (angle > 180.0f)
 		angle -= 360.0f;
@@ -1135,14 +686,14 @@ inline void QAngle::VectorAngles(const Vector &forward, QAngle &angles)
 	}
 	else
 	{
-		yaw = (atan2(forward[1], forward[0]) * 180 / M_PI);
-		if (yaw < 0)
-			yaw += 360;
+		yaw = std::atan2(forward[1], forward[0]) * 180.0f / static_cast<float>(M_PI);
+		if (yaw < 0.0f)
+			yaw += 360.0f;
 
-		tmp = sqrt(forward[0] * forward[0] + forward[1] * forward[1]);
-		pitch = (atan2(-forward[2], tmp) * 180 / M_PI);
-		if (pitch < 0)
-			pitch += 360;
+		tmp = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1]);
+		pitch = std::atan2(-forward[2], tmp) * 180.0f / static_cast<float>(M_PI);
+		if (pitch < 0.0f)
+			pitch += 360.0f;
 	}
 
 	angles[0] = pitch;
@@ -1180,7 +731,9 @@ inline void QAngle::VectorAngles(const Vector &forward, const Vector &pseudoup, 
 	else	// forward is mostly Z, gimbal lock-
 	{
 		// (yaw)	y = ATAN( -left.x, left.y );			-- forward is mostly z, so use right for yaw
-		angles[1] = RAD2DEG(atan2f(-left[0], left[1])); //This was originally copied from the "void MatrixAngles( const matrix3x4_t& matrix, float *angles )" code, and it's 180 degrees off, negated the values and it all works now (Dave Kircher)
+		angles[1] = (fabsf(left[0]) > 1e-4f || fabsf(left[1]) > 1e-4f)
+			? RAD2DEG(atan2f(-left[0], left[1]))
+			: 0.0f;
 
 		// The engine does pitch inverted from this, but we always end up negating it in the DLL
 		// UNDONE: Fix the engine to make it consistent
@@ -1191,3 +744,6 @@ inline void QAngle::VectorAngles(const Vector &forward, const Vector &pseudoup, 
 		angles[2] = 0;
 	}
 }
+
+static_assert(sizeof(QAngle) == 12, "QAngle ABI size must be 12 bytes");
+static_assert(sizeof(VMatrix) == 64, "VMatrix ABI size must be 64 bytes");

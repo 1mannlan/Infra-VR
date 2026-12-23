@@ -1,5 +1,5 @@
 "VertexLitGeneric"
 {
-	"$basetexture" "vgui/black"
+	"$basetexture" "vr/vr_black"
 	"$no_draw" "1"
 }
