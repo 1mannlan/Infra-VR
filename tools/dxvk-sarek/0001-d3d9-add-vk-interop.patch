@@ -1,0 +1,882 @@
+diff --git a/src/d3d9/d3d9_common_texture.cpp b/src/d3d9/d3d9_common_texture.cpp
+index c80087e..2cac74b 100644
+--- a/src/d3d9/d3d9_common_texture.cpp
++++ b/src/d3d9/d3d9_common_texture.cpp
+@@ -11,10 +11,11 @@ namespace dxvk {
+ 
+   D3D9CommonTexture::D3D9CommonTexture(
+           D3D9DeviceEx*             pDevice,
++          IUnknown*                 pInterface,
+     const D3D9_COMMON_TEXTURE_DESC* pDesc,
+           D3DRESOURCETYPE           ResourceType,
+           HANDLE*                   pSharedHandle)
+-    : m_device(pDevice), m_desc(*pDesc), m_type(ResourceType) {
++    : m_device(pDevice), m_desc(*pDesc), m_type(ResourceType), m_d3d9Interop(pInterface, this) {
+     if (m_desc.Format == D3D9Format::Unknown)
+       m_desc.Format = (m_desc.Usage & D3DUSAGE_DEPTHSTENCIL)
+                     ? D3D9Format::D24X8
+diff --git a/src/d3d9/d3d9_common_texture.h b/src/d3d9/d3d9_common_texture.h
+index ba05bec..ebeb3de 100644
+--- a/src/d3d9/d3d9_common_texture.h
++++ b/src/d3d9/d3d9_common_texture.h
+@@ -3,6 +3,7 @@
+ #include "d3d9_format.h"
+ #include "d3d9_util.h"
+ #include "d3d9_caps.h"
++#include "d3d9_interop.h"
+ 
+ #include "../dxvk/dxvk_device.h"
+ 
+@@ -70,6 +71,7 @@ namespace dxvk {
+ 
+     D3D9CommonTexture(
+             D3D9DeviceEx*             pDevice,
++            IUnknown*                 pInterface,
+       const D3D9_COMMON_TEXTURE_DESC* pDesc,
+             D3DRESOURCETYPE           ResourceType,
+             HANDLE*                   pSharedHandle);
+@@ -480,6 +482,10 @@ namespace dxvk {
+         : 0ull;
+     }
+ 
++    ID3D9VkInteropTexture* GetVkInterop() {
++      return &m_d3d9Interop;
++    }
++
+   private:
+ 
+     D3D9DeviceEx*                 m_device;
+@@ -528,6 +534,8 @@ namespace dxvk {
+ 
+     std::array<D3DBOX, 6>         m_dirtyBoxes;
+ 
++    D3D9VkInteropTexture          m_d3d9Interop;
++
+     /**
+      * \brief Mip level
+      * \returns Size of packed mip level in bytes
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index 84265f7..4cb674f 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -52,7 +52,8 @@ namespace dxvk {
+     , m_csThread           ( dxvkDevice, dxvkDevice->createContext() )
+     , m_csChunk            ( AllocCsChunk() )
+     , m_legacyD3DBridge    ( this )
+-    , m_d3dCompatibility   ( pParent->GetD3DCompatibilityFlags() ) {
++    , m_d3dCompatibility   ( pParent->GetD3DCompatibilityFlags() )
++    , m_d3d9Interop        ( this ) {
+     // If we can SWVP, then we use an extended constant set
+     // as SWVP has many more slots available than HWVP.
+     bool canSWVP = CanSWVP();
+@@ -184,6 +185,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(ID3D9VkInteropDevice)) {
++      *ppvObject = ref(&m_d3d9Interop);
++      return S_OK;
++    }
++
+     // We want to ignore this if the extended device is queried and we weren't made extended.
+     if (riid == __uuidof(IDirect3DDevice9Ex))
+       return E_NOINTERFACE;
+diff --git a/src/d3d9/d3d9_device.h b/src/d3d9/d3d9_device.h
+index 3e2807c..98a0f8b 100644
+--- a/src/d3d9/d3d9_device.h
++++ b/src/d3d9/d3d9_device.h
+@@ -26,6 +26,7 @@
+ #include "d3d9_shader_permutations.h"
+ 
+ #include "d3d9_bridge.h"
++#include "d3d9_interop.h"
+ 
+ #include <vector>
+ #include <type_traits>
+@@ -96,6 +97,7 @@ namespace dxvk {
+   };
+ 
+   class D3D9DeviceEx final : public ComObjectClamp<IDirect3DDevice9Ex> {
++    friend class D3D9VkInteropDevice;
+     constexpr static uint32_t DefaultFrameLatency = 3;
+     constexpr static uint32_t MaxFrameLatency     = 20;
+ 
+@@ -1364,6 +1366,7 @@ namespace dxvk {
+ 
+     DxvkLegacyD3DDeviceBridge       m_legacyD3DBridge;
+     D3DCompatibilityFlags           m_d3dCompatibility;
++    D3D9VkInteropDevice             m_d3d9Interop;
+   };
+ 
+ }
+diff --git a/src/d3d9/d3d9_interface.cpp b/src/d3d9/d3d9_interface.cpp
+index d197f26..206b534 100644
+--- a/src/d3d9/d3d9_interface.cpp
++++ b/src/d3d9/d3d9_interface.cpp
+@@ -12,7 +12,8 @@ namespace dxvk {
+   D3D9InterfaceEx::D3D9InterfaceEx(bool bExtended)
+     : m_instance        ( new DxvkInstance() )
+     , m_legacyD3DBridge ( this )
+-    , m_d3d9Options     ( nullptr, m_instance->config() ) {
++    , m_d3d9Options     ( nullptr, m_instance->config() )
++    , m_d3d9Interop     ( this ) {
+     // D3D9 doesn't enumerate adapters like physical adapters...
+     // only as connected displays.
+ 
+@@ -91,6 +92,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(ID3D9VkInteropInterface)) {
++      *ppvObject = ref(&m_d3d9Interop);
++      return S_OK;
++    }
++
+     Logger::warn("D3D9InterfaceEx::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+diff --git a/src/d3d9/d3d9_interface.h b/src/d3d9/d3d9_interface.h
+index 77e4ce6..cfe1664 100644
+--- a/src/d3d9/d3d9_interface.h
++++ b/src/d3d9/d3d9_interface.h
+@@ -2,6 +2,7 @@
+ 
+ #include "d3d9_adapter.h"
+ #include "d3d9_bridge.h"
++#include "d3d9_interop.h"
+ 
+ #include "../dxvk/dxvk_instance.h"
+ 
+@@ -198,6 +199,8 @@ namespace dxvk {
+ 
+     std::vector<D3D9Adapter>      m_adapters;
+ 
++    D3D9VkInteropInterface        m_d3d9Interop;
++
+   };
+ 
+ }
+diff --git a/src/d3d9/d3d9_interfaces.h b/src/d3d9/d3d9_interfaces.h
+new file mode 100644
+index 0000000..2a8aa3f
+--- /dev/null
++++ b/src/d3d9/d3d9_interfaces.h
+@@ -0,0 +1,175 @@
++#pragma once
++
++#include "d3d9_include.h"
++#include "../vulkan/vulkan_loader.h"
++
++/**
++ * \brief D3D9 interface for Vulkan interop
++ *
++ * Provides access to the instance and physical device
++ * handles for the given D3D9 interface and adapter ordinals.
++ */
++MIDL_INTERFACE("3461a81b-ce41-485b-b6b5-fcf08ba6a6bd")
++ID3D9VkInteropInterface : public IUnknown {
++  /**
++   * \brief Queries Vulkan handles used by DXVK
++   *
++   * \param [out] pInstance The Vulkan instance
++   */
++  virtual void STDMETHODCALLTYPE GetInstanceHandle(
++          VkInstance*           pInstance) = 0;
++
++  /**
++   * \brief Queries Vulkan handles used by DXVK
++   *
++   * \param [in] Adapter Adapter ordinal
++   * \param [out] pPhysicalDevice The Vulkan physical device
++   */
++  virtual void STDMETHODCALLTYPE GetPhysicalDeviceHandle(
++          UINT                  Adapter,
++          VkPhysicalDevice*     pPhysicalDevice) = 0;
++};
++
++/**
++ * \brief D3D9 texture interface for Vulkan interop
++ *
++ * Provides access to the backing resource of a
++ * D3D9 texture or surface.
++ */
++MIDL_INTERFACE("d56344f5-8d35-46fd-806d-94c351b472c1")
++ID3D9VkInteropTexture : public IUnknown {
++  /**
++   * \brief Retrieves Vulkan image info
++   *
++   * Retrieves both the image handle as well as the image's
++   * properties. Any of the given pointers may be \c nullptr.
++   *
++   * \param [out] pHandle The image handle
++   * \param [out] pLayout Image layout
++   * \param [out] pInfo Image properties
++   * \returns \c S_OK on success
++   * \returns \c D3DERR_INVALIDCALL on failure
++   * \returns \c D3DERR_NOTFOUND if this texture has no backing Vulkan image
++   */
++  virtual HRESULT STDMETHODCALLTYPE GetVulkanImageInfo(
++          VkImage*              pHandle,
++          VkImageLayout*        pLayout,
++          VkImageCreateInfo*    pInfo) = 0;
++};
++
++struct D3D9VkExtImageDesc {
++  D3DRESOURCETYPE     Type;
++  UINT                Width;
++  UINT                Height;
++  UINT                Depth;
++  UINT                MipLevels;
++  DWORD               Usage;
++  D3DFORMAT           Format;
++  D3DPOOL             Pool;
++  D3DMULTISAMPLE_TYPE MultiSample;
++  DWORD               MultiSampleQuality;
++  bool                Discard;
++  bool                IsAttachmentOnly;
++  bool                IsLockable;
++  VkImageUsageFlags   ImageUsage;
++};
++
++/**
++ * \brief D3D9 device interface for Vulkan interop
++ *
++ * Provides access to the device and instance handles
++ * as well as the queue that is used for rendering.
++ */
++MIDL_INTERFACE("2eaa4b89-0107-4bdb-87f7-0f541c493ce0")
++ID3D9VkInteropDevice : public IUnknown {
++  /**
++   * \brief Queries Vulkan handles used by DXVK
++   *
++   * \param [out] pInstance The Vulkan instance
++   * \param [out] pPhysDev The physical device
++   * \param [out] pDevice The device handle
++   */
++  virtual void STDMETHODCALLTYPE GetVulkanHandles(
++          VkInstance*           pInstance,
++          VkPhysicalDevice*     pPhysDev,
++          VkDevice*             pDevice) = 0;
++
++  /**
++   * \brief Queries the rendering queue used by DXVK
++   *
++   * \param [out] pQueue The Vulkan queue handle
++   * \param [out] pQueueIndex Queue index
++   * \param [out] pQueueFamilyIndex Queue family index
++   */
++  virtual void STDMETHODCALLTYPE GetSubmissionQueue(
++          VkQueue*              pQueue,
++          uint32_t*             pQueueIndex,
++          uint32_t*             pQueueFamilyIndex) = 0;
++
++  /**
++   * \brief Transitions a Texture to a given layout
++   *
++   * Executes an explicit image layout transition on the
++   * D3D device. Note that the image subresources \e must
++   * be transitioned back to their original layout before
++   * using them again from D3D9.
++   * \param [in] pTexture The image to transform
++   * \param [in] pSubresources Subresources to transform
++   * \param [in] OldLayout Current image layout
++   * \param [in] NewLayout Desired image layout
++   */
++  virtual void STDMETHODCALLTYPE TransitionTextureLayout(
++          ID3D9VkInteropTexture*    pTexture,
++    const VkImageSubresourceRange*  pSubresources,
++          VkImageLayout             OldLayout,
++          VkImageLayout             NewLayout) = 0;
++
++  /**
++   * \brief Flushes outstanding D3D rendering commands
++   */
++  virtual void STDMETHODCALLTYPE FlushRenderingCommands() = 0;
++
++  /**
++   * \brief Locks submission queue
++   */
++  virtual void STDMETHODCALLTYPE LockSubmissionQueue() = 0;
++
++  /**
++   * \brief Releases submission queue
++   */
++  virtual void STDMETHODCALLTYPE ReleaseSubmissionQueue() = 0;
++
++  /**
++   * \brief Locks the device
++   */
++  virtual void STDMETHODCALLTYPE LockDevice() = 0;
++
++  /**
++   * \brief Unlocks the device
++   */
++  virtual void STDMETHODCALLTYPE UnlockDevice() = 0;
++
++  /**
++   * \brief Wait for a resource to finish being used
++   */
++  virtual bool STDMETHODCALLTYPE WaitForResource(
++          IDirect3DResource9*  pResource,
++          DWORD                MapFlags) = 0;
++
++  /**
++   * \brief Creates a D3D9 image with custom Vulkan image usage flags
++   */
++  virtual HRESULT STDMETHODCALLTYPE CreateImage(
++    const D3D9VkExtImageDesc*  desc,
++          IDirect3DResource9** ppResult) = 0;
++};
++
++#ifdef _MSC_VER
++struct __declspec(uuid("3461a81b-ce41-485b-b6b5-fcf08ba6a6bd")) ID3D9VkInteropInterface;
++struct __declspec(uuid("d56344f5-8d35-46fd-806d-94c351b472c1")) ID3D9VkInteropTexture;
++struct __declspec(uuid("2eaa4b89-0107-4bdb-87f7-0f541c493ce0")) ID3D9VkInteropDevice;
++#else
++__CRT_UUID_DECL(ID3D9VkInteropInterface,   0x3461a81b,0xce41,0x485b,0xb6,0xb5,0xfc,0xf0,0x8b,0xa6,0xa6,0xbd);
++__CRT_UUID_DECL(ID3D9VkInteropTexture,     0xd56344f5,0x8d35,0x46fd,0x80,0x6d,0x94,0xc3,0x51,0xb4,0x72,0xc1);
++__CRT_UUID_DECL(ID3D9VkInteropDevice,      0x2eaa4b89,0x0107,0x4bdb,0x87,0xf7,0x0f,0x54,0x1c,0x49,0x3c,0xe0);
++#endif
+diff --git a/src/d3d9/d3d9_interop.cpp b/src/d3d9/d3d9_interop.cpp
+new file mode 100644
+index 0000000..9e2c202
+--- /dev/null
++++ b/src/d3d9/d3d9_interop.cpp
+@@ -0,0 +1,273 @@
++#include "d3d9_interop.h"
++#include "d3d9_interface.h"
++#include "d3d9_common_texture.h"
++#include "d3d9_device.h"
++#include "d3d9_texture.h"
++#include "d3d9_buffer.h"
++
++namespace dxvk {
++
++  ////////////////////////////////
++  // Interface Interop
++  ////////////////////////////////
++
++  D3D9VkInteropInterface::D3D9VkInteropInterface(
++          D3D9InterfaceEx*      pInterface)
++    : m_interface(pInterface) {
++
++  }
++
++  D3D9VkInteropInterface::~D3D9VkInteropInterface() {
++
++  }
++
++  ULONG STDMETHODCALLTYPE D3D9VkInteropInterface::AddRef() {
++    return m_interface->AddRef();
++  }
++
++  ULONG STDMETHODCALLTYPE D3D9VkInteropInterface::Release() {
++    return m_interface->Release();
++  }
++
++  HRESULT STDMETHODCALLTYPE D3D9VkInteropInterface::QueryInterface(
++          REFIID                riid,
++          void**                ppvObject) {
++    return m_interface->QueryInterface(riid, ppvObject);
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropInterface::GetInstanceHandle(
++          VkInstance*           pInstance) {
++    if (pInstance != nullptr)
++      *pInstance = m_interface->GetInstance()->handle();
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropInterface::GetPhysicalDeviceHandle(
++          UINT                  Adapter,
++          VkPhysicalDevice*     pPhysicalDevice) {
++    if (pPhysicalDevice != nullptr) {
++      D3D9Adapter* adapter = m_interface->GetAdapter(Adapter);
++      *pPhysicalDevice = adapter ? adapter->GetDXVKAdapter()->handle() : nullptr;
++    }
++  }
++
++  ////////////////////////////////
++  // Texture Interop
++  ////////////////////////////////
++
++  D3D9VkInteropTexture::D3D9VkInteropTexture(
++          IUnknown*             pInterface,
++          D3D9CommonTexture*    pTexture)
++    : m_interface(pInterface)
++    , m_texture  (pTexture) {
++
++  }
++
++  D3D9VkInteropTexture::~D3D9VkInteropTexture() {
++
++  }
++
++  ULONG STDMETHODCALLTYPE D3D9VkInteropTexture::AddRef() {
++    return m_interface->AddRef();
++  }
++
++  ULONG STDMETHODCALLTYPE D3D9VkInteropTexture::Release() {
++    return m_interface->Release();
++  }
++
++  HRESULT STDMETHODCALLTYPE D3D9VkInteropTexture::QueryInterface(
++          REFIID                riid,
++          void**                ppvObject) {
++    return m_interface->QueryInterface(riid, ppvObject);
++  }
++
++  HRESULT STDMETHODCALLTYPE D3D9VkInteropTexture::GetVulkanImageInfo(
++          VkImage*              pHandle,
++          VkImageLayout*        pLayout,
++          VkImageCreateInfo*    pInfo) {
++    const Rc<DxvkImage> image = m_texture->GetImage();
++
++    if (unlikely(!image)) {
++      if (pHandle != nullptr)
++        *pHandle = VK_NULL_HANDLE;
++
++      if (pLayout != nullptr)
++        *pLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++
++      return D3DERR_NOTFOUND;
++    }
++
++    const DxvkImageCreateInfo& info = image->info();
++
++    if (pHandle != nullptr)
++      *pHandle = image->handle();
++
++    if (pLayout != nullptr)
++      *pLayout = info.layout;
++
++    if (pInfo != nullptr) {
++      // We currently don't support any extended structures
++      if (pInfo->sType != VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO
++       || pInfo->pNext != nullptr)
++        return D3DERR_INVALIDCALL;
++
++      pInfo->flags                 = 0;
++      pInfo->imageType             = info.type;
++      pInfo->format                = info.format;
++      pInfo->extent                = info.extent;
++      pInfo->mipLevels             = info.mipLevels;
++      pInfo->arrayLayers           = info.numLayers;
++      pInfo->samples               = info.sampleCount;
++      pInfo->tiling                = info.tiling;
++      pInfo->usage                 = info.usage;
++      pInfo->sharingMode           = VK_SHARING_MODE_EXCLUSIVE;
++      pInfo->queueFamilyIndexCount = 0;
++      pInfo->initialLayout         = VK_IMAGE_LAYOUT_UNDEFINED;
++    }
++
++    return S_OK;
++  }
++
++  ////////////////////////////////
++  // Device Interop
++  ////////////////////////////////
++
++  D3D9VkInteropDevice::D3D9VkInteropDevice(
++          D3D9DeviceEx*         pInterface)
++    : m_device(pInterface) {
++
++  }
++
++  D3D9VkInteropDevice::~D3D9VkInteropDevice() {
++
++  }
++
++  ULONG STDMETHODCALLTYPE D3D9VkInteropDevice::AddRef() {
++    return m_device->AddRef();
++  }
++
++  ULONG STDMETHODCALLTYPE D3D9VkInteropDevice::Release() {
++    return m_device->Release();
++  }
++
++  HRESULT STDMETHODCALLTYPE D3D9VkInteropDevice::QueryInterface(
++          REFIID                riid,
++          void**                ppvObject) {
++    return m_device->QueryInterface(riid, ppvObject);
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::GetVulkanHandles(
++          VkInstance*           pInstance,
++          VkPhysicalDevice*     pPhysDev,
++          VkDevice*             pDevice) {
++    auto device   = m_device->GetDXVKDevice();
++    auto adapter  = device->adapter();
++    auto instance = device->instance();
++
++    if (pDevice != nullptr)
++      *pDevice = device->handle();
++
++    if (pPhysDev != nullptr)
++      *pPhysDev = adapter->handle();
++
++    if (pInstance != nullptr)
++      *pInstance = instance->handle();
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::GetSubmissionQueue(
++          VkQueue*              pQueue,
++          uint32_t*             pQueueIndex,
++          uint32_t*             pQueueFamilyIndex) {
++    auto device = m_device->GetDXVKDevice();
++    DxvkDeviceQueue queue = device->queues().graphics;
++
++    if (pQueue != nullptr)
++      *pQueue = queue.queueHandle;
++
++    if (pQueueIndex != nullptr)
++      *pQueueIndex = queue.queueIndex;
++
++    if (pQueueFamilyIndex != nullptr)
++      *pQueueFamilyIndex = queue.queueFamily;
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::TransitionTextureLayout(
++          ID3D9VkInteropTexture*    pTexture,
++    const VkImageSubresourceRange*  pSubresources,
++          VkImageLayout             OldLayout,
++          VkImageLayout             NewLayout) {
++    if (pTexture == nullptr || pSubresources == nullptr)
++      return;
++
++    auto texture = static_cast<D3D9VkInteropTexture*>(pTexture)->GetCommonTexture();
++    const Rc<DxvkImage> image = texture ? texture->GetImage() : nullptr;
++    if (!image)
++      return;
++
++    m_device->EmitCs([
++      cImage        = image,
++      cSubresources = *pSubresources,
++      cOldLayout    = OldLayout,
++      cNewLayout    = NewLayout
++    ] (DxvkContext* ctx) {
++      ctx->transformImage(
++        cImage, cSubresources,
++        cOldLayout, cNewLayout);
++    });
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::FlushRenderingCommands() {
++    m_device->Flush();
++    m_device->SynchronizeCsThread(DxvkCsThread::SynchronizeAll);
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::LockSubmissionQueue() {
++    m_device->GetDXVKDevice()->lockSubmission();
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::ReleaseSubmissionQueue() {
++    m_device->GetDXVKDevice()->unlockSubmission();
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::LockDevice() {
++    m_lock = m_device->LockDevice();
++  }
++
++  void STDMETHODCALLTYPE D3D9VkInteropDevice::UnlockDevice() {
++    m_lock = D3D9DeviceLock();
++  }
++
++  static Rc<DxvkResource> GetDxvkResource(IDirect3DResource9* pResource) {
++    if (pResource == nullptr)
++      return nullptr;
++
++    switch (pResource->GetType()) {
++      case D3DRTYPE_SURFACE:       return static_cast<D3D9Surface*>     (pResource)->GetCommonTexture()->GetImage();
++      case D3DRTYPE_TEXTURE:       return static_cast<D3D9Texture2D*>   (pResource)->GetCommonTexture()->GetImage();
++      case D3DRTYPE_VOLUMETEXTURE: return static_cast<D3D9Texture3D*>   (pResource)->GetCommonTexture()->GetImage();
++      case D3DRTYPE_CUBETEXTURE:   return static_cast<D3D9TextureCube*> (pResource)->GetCommonTexture()->GetImage();
++      case D3DRTYPE_VERTEXBUFFER:  return static_cast<D3D9VertexBuffer*>(pResource)->GetCommonBuffer()->GetBuffer<D3D9_COMMON_BUFFER_TYPE_REAL>();
++      case D3DRTYPE_INDEXBUFFER:   return static_cast<D3D9IndexBuffer*> (pResource)->GetCommonBuffer()->GetBuffer<D3D9_COMMON_BUFFER_TYPE_REAL>();
++      default:                     return nullptr;
++    }
++  }
++
++  bool STDMETHODCALLTYPE D3D9VkInteropDevice::WaitForResource(
++          IDirect3DResource9*  pResource,
++          DWORD                MapFlags) {
++    const Rc<DxvkResource> res = GetDxvkResource(pResource);
++    if (!res)
++      return true;
++
++    return m_device->WaitForResource(res, DxvkCsThread::SynchronizeAll, MapFlags);
++  }
++
++  HRESULT STDMETHODCALLTYPE D3D9VkInteropDevice::CreateImage(
++    const D3D9VkExtImageDesc*  desc,
++          IDirect3DResource9** ppResult) {
++    if (ppResult != nullptr)
++      *ppResult = nullptr;
++
++    return E_NOTIMPL;
++  }
++
++}
+diff --git a/src/d3d9/d3d9_interop.h b/src/d3d9/d3d9_interop.h
+new file mode 100644
+index 0000000..c154e0a
+--- /dev/null
++++ b/src/d3d9/d3d9_interop.h
+@@ -0,0 +1,132 @@
++#pragma once
++
++#include "d3d9_interfaces.h"
++#include "d3d9_multithread.h"
++
++namespace dxvk {
++
++  class D3D9InterfaceEx;
++  class D3D9CommonTexture;
++  class D3D9DeviceEx;
++
++  class D3D9VkInteropInterface final : public ID3D9VkInteropInterface {
++
++  public:
++
++    D3D9VkInteropInterface(
++            D3D9InterfaceEx*      pInterface);
++
++    ~D3D9VkInteropInterface();
++
++    ULONG STDMETHODCALLTYPE AddRef();
++
++    ULONG STDMETHODCALLTYPE Release();
++
++    HRESULT STDMETHODCALLTYPE QueryInterface(
++            REFIID                riid,
++            void**                ppvObject);
++
++    void STDMETHODCALLTYPE GetInstanceHandle(
++            VkInstance*           pInstance);
++
++    void STDMETHODCALLTYPE GetPhysicalDeviceHandle(
++            UINT                  Adapter,
++            VkPhysicalDevice*     pPhysicalDevice);
++
++  private:
++
++    D3D9InterfaceEx* m_interface;
++
++  };
++
++  class D3D9VkInteropTexture final : public ID3D9VkInteropTexture {
++
++  public:
++
++    D3D9VkInteropTexture(
++            IUnknown*             pInterface,
++            D3D9CommonTexture*    pTexture);
++
++    ~D3D9VkInteropTexture();
++
++    ULONG STDMETHODCALLTYPE AddRef();
++
++    ULONG STDMETHODCALLTYPE Release();
++
++    HRESULT STDMETHODCALLTYPE QueryInterface(
++            REFIID                riid,
++            void**                ppvObject);
++
++    HRESULT STDMETHODCALLTYPE GetVulkanImageInfo(
++            VkImage*              pHandle,
++            VkImageLayout*        pLayout,
++            VkImageCreateInfo*    pInfo);
++
++    D3D9CommonTexture* GetCommonTexture() { return m_texture; }
++
++  private:
++
++    IUnknown*          m_interface;
++    D3D9CommonTexture* m_texture;
++
++  };
++
++  class D3D9VkInteropDevice final : public ID3D9VkInteropDevice {
++
++  public:
++
++    D3D9VkInteropDevice(
++            D3D9DeviceEx*         pInterface);
++
++    ~D3D9VkInteropDevice();
++
++    ULONG STDMETHODCALLTYPE AddRef();
++
++    ULONG STDMETHODCALLTYPE Release();
++
++    HRESULT STDMETHODCALLTYPE QueryInterface(
++            REFIID                riid,
++            void**                ppvObject);
++
++    void STDMETHODCALLTYPE GetVulkanHandles(
++            VkInstance*           pInstance,
++            VkPhysicalDevice*     pPhysDev,
++            VkDevice*             pDevice);
++
++    void STDMETHODCALLTYPE GetSubmissionQueue(
++            VkQueue*              pQueue,
++            uint32_t*             pQueueIndex,
++            uint32_t*             pQueueFamilyIndex);
++
++    void STDMETHODCALLTYPE TransitionTextureLayout(
++            ID3D9VkInteropTexture*    pTexture,
++      const VkImageSubresourceRange*  pSubresources,
++            VkImageLayout             OldLayout,
++            VkImageLayout             NewLayout);
++
++    void STDMETHODCALLTYPE FlushRenderingCommands();
++
++    void STDMETHODCALLTYPE LockSubmissionQueue();
++
++    void STDMETHODCALLTYPE ReleaseSubmissionQueue();
++
++    void STDMETHODCALLTYPE LockDevice();
++
++    void STDMETHODCALLTYPE UnlockDevice();
++
++    bool STDMETHODCALLTYPE WaitForResource(
++            IDirect3DResource9*  pResource,
++            DWORD                MapFlags);
++
++    HRESULT STDMETHODCALLTYPE CreateImage(
++      const D3D9VkExtImageDesc*  desc,
++            IDirect3DResource9** ppResult);
++
++  private:
++
++    D3D9DeviceEx*  m_device;
++    D3D9DeviceLock m_lock;
++
++  };
++
++}
+diff --git a/src/d3d9/d3d9_surface.cpp b/src/d3d9/d3d9_surface.cpp
+index 31dc7ad..739fead 100644
+--- a/src/d3d9/d3d9_surface.cpp
++++ b/src/d3d9/d3d9_surface.cpp
+@@ -13,7 +13,7 @@ namespace dxvk {
+           HANDLE*                   pSharedHandle)
+     : D3D9SurfaceBase(
+         pDevice,
+-        new D3D9CommonTexture( pDevice, pDesc, D3DRTYPE_SURFACE, pSharedHandle),
++        new D3D9CommonTexture( pDevice, this, pDesc, D3DRTYPE_SURFACE, pSharedHandle),
+         0, 0,
+         nullptr,
+         pContainer) { }
+@@ -72,6 +72,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(ID3D9VkInteropTexture)) {
++      *ppvObject = ref(m_texture->GetVkInterop());
++      return S_OK;
++    }
++
+     Logger::warn("D3D9Surface::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+diff --git a/src/d3d9/d3d9_texture.cpp b/src/d3d9/d3d9_texture.cpp
+index 48ae283..52b982e 100644
+--- a/src/d3d9/d3d9_texture.cpp
++++ b/src/d3d9/d3d9_texture.cpp
+@@ -27,6 +27,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(ID3D9VkInteropTexture)) {
++      *ppvObject = ref(m_texture.GetVkInterop());
++      return S_OK;
++    }
++
+     Logger::warn("D3D9Texture2D::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+@@ -115,6 +120,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(ID3D9VkInteropTexture)) {
++      *ppvObject = ref(m_texture.GetVkInterop());
++      return S_OK;
++    }
++
+     Logger::warn("D3D9Texture3D::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+@@ -197,6 +207,11 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(ID3D9VkInteropTexture)) {
++      *ppvObject = ref(m_texture.GetVkInterop());
++      return S_OK;
++    }
++
+     Logger::warn("D3D9TextureCube::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+diff --git a/src/d3d9/d3d9_texture.h b/src/d3d9/d3d9_texture.h
+index 317f72e..fe9ff63 100644
+--- a/src/d3d9/d3d9_texture.h
++++ b/src/d3d9/d3d9_texture.h
+@@ -26,7 +26,7 @@ namespace dxvk {
+             D3DRESOURCETYPE           ResourceType,
+             HANDLE*                   pSharedHandle)
+       : D3D9Resource<Base...> ( pDevice )
+-      , m_texture             ( pDevice, pDesc, ResourceType, pSharedHandle )
++      , m_texture             ( pDevice, this, pDesc, ResourceType, pSharedHandle )
+       , m_lod                 ( 0 ) {
+       const uint32_t arraySlices = m_texture.Desc()->ArraySize;
+       const uint32_t mipLevels   = m_texture.Desc()->MipLevels;
+diff --git a/src/d3d9/d3d9_volume.cpp b/src/d3d9/d3d9_volume.cpp
+index c23db2c..80da3bb 100644
+--- a/src/d3d9/d3d9_volume.cpp
++++ b/src/d3d9/d3d9_volume.cpp
+@@ -10,7 +10,7 @@ namespace dxvk {
+     const D3D9_COMMON_TEXTURE_DESC* pDesc)
+     : D3D9VolumeBase(
+         pDevice,
+-        new D3D9CommonTexture( pDevice, pDesc, D3DRTYPE_VOLUMETEXTURE, nullptr ),
++        new D3D9CommonTexture( pDevice, this, pDesc, D3DRTYPE_VOLUMETEXTURE, nullptr ),
+         0, 0,
+         nullptr,
+         nullptr) { }
+diff --git a/src/d3d9/meson.build b/src/d3d9/meson.build
+index 34f4be6..eb824de 100644
+--- a/src/d3d9/meson.build
++++ b/src/d3d9/meson.build
+@@ -41,7 +41,8 @@ d3d9_src = [
+   'd3d9_format_helpers.cpp',
+   'd3d9_hud.cpp',
+   'd3d9_annotation.cpp',
+-  'd3d9_bridge.cpp'
++  'd3d9_bridge.cpp',
++  'd3d9_interop.cpp'
+ ]
+ 
+ d3d9_dll = shared_library('d3d9'+dll_ext, d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
+diff --git a/src/d3d9/version.rc b/src/d3d9/version.rc
+index b4027ee..d40a860 100644
+--- a/src/d3d9/version.rc
++++ b/src/d3d9/version.rc
+@@ -14,13 +14,13 @@ BEGIN
+   BEGIN
+     BLOCK "080904b0"
+     BEGIN
+-      VALUE "CompanyName",      "DXVK"
+-      VALUE "FileDescription",  "Direct3D 9 Runtime"
++      VALUE "CompanyName",      "DXVK-Sarek"
++      VALUE "FileDescription",  "Direct3D 9 Runtime (DXVK-Sarek v1.15.0 + VkInterop)"
+       VALUE "FileVersion",      "10.0.17763.1 (WinBuild.160101.0800)"
+       VALUE "InternalName",     "D3D9.dll"
+       VALUE "LegalCopyright",   "zlib/libpng license"
+       VALUE "OriginalFilename", "D3D9.dll"
+-      VALUE "ProductName",      "DXVK"
++      VALUE "ProductName",      "DXVK-Sarek (VkInterop Build)"
+       VALUE "ProductVersion",   "10.0.17763.1"
+     END
+   END

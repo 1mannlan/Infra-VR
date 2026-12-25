@@ -1,0 +1,98 @@
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index 4cb674f..a831df7 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -4804,12 +4804,24 @@ namespace dxvk {
+ 
+     pResource->SetLocked(Subresource, false);
+ 
++    const auto* desc = pResource->Desc();
++    const bool isBlockCompressed =
++         desc->Format == D3D9Format::DXT1
++      || desc->Format == D3D9Format::DXT2
++      || desc->Format == D3D9Format::DXT3
++      || desc->Format == D3D9Format::DXT4
++      || desc->Format == D3D9Format::DXT5
++      || desc->Format == D3D9Format::ATI1
++      || desc->Format == D3D9Format::ATI2;
++    const bool shouldEvictManaged = m_d3d9Options.evictManagedOnUnlock
++      && (isBlockCompressed || desc->MipLevels > 1 || desc->Width >= 2048 || desc->Height >= 2048);
++
+     // Flush image contents from staging if we aren't read only
+     // and we aren't deferring for managed.
+     const D3DBOX& box = pResource->GetDirtyBox(Face);
+     bool shouldFlush  = pResource->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED;
+          shouldFlush &= box.Left < box.Right && box.Top < box.Bottom && box.Front < box.Back;
+-         shouldFlush &= !pResource->IsManaged() || m_d3d9Options.evictManagedOnUnlock;
++         shouldFlush &= !pResource->IsManaged() || shouldEvictManaged;
+ 
+     if (shouldFlush) {
+         this->FlushImage(pResource, Subresource);
+@@ -4821,11 +4833,28 @@ namespace dxvk {
+     // and we aren't managed (for sysmem copy.)
+     bool shouldToss  = pResource->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED;
+          shouldToss &= !pResource->IsDynamic();
+-         shouldToss &= !pResource->IsManaged() || m_d3d9Options.evictManagedOnUnlock;
++         shouldToss &= !pResource->IsManaged() || shouldEvictManaged;
+ 
+     if (shouldToss) {
++      VkDeviceSize tossedBytes = pResource->GetBuffer(Subresource) != nullptr
++        ? pResource->GetBuffer(Subresource)->info().size
++        : 0;
++
+       pResource->DestroyBufferSubresource(Subresource);
+       pResource->SetNeedsReadback(Subresource, true);
++
++      // Flush and retire command lists every 32 MiB during heavy level loads
++      // so staging buffers are unmapped from 32-bit VAS promptly.
++      static std::atomic<uint64_t> s_unflushedStagingBytes = { 0 };
++      uint64_t pending = s_unflushedStagingBytes.fetch_add(tossedBytes) + tossedBytes;
++      if (pending >= (32ull << 20) && !pResource->IsAnySubresourceLocked()) {
++        s_unflushedStagingBytes.store(0);
++        this->Flush();
++        this->SynchronizeCsThread(DxvkCsThread::SynchronizeAll);
++        if (m_dxvkDevice->pendingSubmissions() > 4) {
++          m_dxvkDevice->waitForSubmissionQueue(2);
++        }
++      }
+     }
+ 
+     return D3D_OK;
+diff --git a/src/d3d9/d3d9_options.cpp b/src/d3d9/d3d9_options.cpp
+index 3377d0f..e6080ce 100644
+--- a/src/d3d9/d3d9_options.cpp
++++ b/src/d3d9/d3d9_options.cpp
+@@ -49,7 +49,8 @@ namespace dxvk {
+                                           config.getOption<int32_t>     ("d3d9.maxFrameRate",                  0));
+     this->presentInterval               = config.getOption<int32_t>     ("d3d9.presentInterval",               -1);
+     this->shaderModel                   = config.getOption<int32_t>     ("d3d9.shaderModel",                   3u);
+-    this->evictManagedOnUnlock          = config.getOption<bool>        ("d3d9.evictManagedOnUnlock",          false);
++    this->evictManagedOnUnlock          = config.getOption<bool>        ("d3d9.evictManagedOnUnlock",          false)
++                                       || config.getOption<int32_t>     ("d3d9.textureMemory",                 0) > 0;
+     this->dpiAware                      = config.getOption<bool>        ("d3d9.dpiAware",                      true);
+     this->strictConstantCopies          = config.getOption<bool>        ("d3d9.strictConstantCopies",          false);
+     this->strictPow                     = config.getOption<bool>        ("d3d9.strictPow",                     true);
+diff --git a/src/dxvk/dxvk_device.h b/src/dxvk/dxvk_device.h
+index 1e96316..8bed049 100644
+--- a/src/dxvk/dxvk_device.h
++++ b/src/dxvk/dxvk_device.h
+@@ -451,6 +451,19 @@ namespace dxvk {
+       return m_submissionQueue.pendingSubmissions();
+     }
+ 
++    /**
++     * \brief Waits until pending submissions drop to maxPending or below
++     *
++     * Retires in-flight command lists so staging buffers can be unmapped
++     * from 32-bit VAS without taking the submission queue lock or stalling
++     * the entire device with vkDeviceWaitIdle.
++     */
++    void waitForSubmissionQueue(uint32_t maxPending) {
++      m_submissionQueue.synchronizeUntil([this, maxPending] {
++        return pendingSubmissions() <= maxPending;
++      });
++    }
++
+     /**
+      * \brief Increments a given stat counter
+      *

@@ -56,6 +56,7 @@ namespace D3D9ProxyInternal
 				"d3d9.presentInterval = 0; "
 				"d3d9.shaderModel = 3; "
 				"d3d9.extraFrontbuffer = False; "
+				"d3d9.noExplicitFrontBuffer = True; "
 				"d3d9.textureMemory = " + std::to_string(texMemMb) + "; "
 				"dxvk.enableOpenVR = True; "
 				"dxvk.enableGraphicsPipelineLibrary = True; "
@@ -160,37 +161,53 @@ namespace D3D9ProxyInternal
 			ApplyWaterResolutionCommandLine(cfg);
 			ApplyDxvkEnvironmentFromConfig(cfg);
 
-			const std::filesystem::path moduleDir = VRLog::GetCurrentModuleDirectory(reinterpret_cast<const void*>(&EnsureBackendLoaded));
-			if (moduleDir.empty() || !moduleDir.is_absolute())
+			auto tryLoadDxvk = [](const std::filesystem::path& path, const char* label) -> HMODULE
 			{
-				VRLog::LogCriticalError("Unable to resolve absolute proxy DLL directory for secure dxvk_d3d9.dll loading.");
-			}
-			else
-			{
-				const std::filesystem::path dxvkPath = moduleDir / L"dxvk_d3d9.dll";
-				// Safe DLL load search order: only proxy DLL's own directory + System32 (never CWD or PATH).
-				mod = LoadLibraryExW(
-					dxvkPath.c_str(),
+				// Safe DLL load search order: only the DLL's own directory + System32 (never CWD or PATH).
+				HMODULE h = LoadLibraryExW(
+					path.c_str(),
 					nullptr,
 					LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-				if (!mod)
+				if (!h)
 				{
 					const DWORD err = GetLastError();
-					VRLog::LogCriticalError(
-						"Could not load Stock-DXVK backend '%ls' (Win32 error %lu); falling back to System32 d3d9.dll in 2D mode.",
-						dxvkPath.c_str(), err);
+					VRLog::LogCriticalError("Could not load %s '%ls' (Win32 error %lu).", label, path.c_str(), err);
+					return nullptr;
 				}
-				else if (!GetProcAddress(mod, "Direct3DCreate9"))
+				if (!GetProcAddress(h, "Direct3DCreate9"))
 				{
-					VRLog::LogCriticalError(
-						"Stock-DXVK backend '%ls' does not export Direct3DCreate9; unloading and falling back to System32 d3d9.dll in 2D mode.",
-						dxvkPath.c_str());
-					FreeLibrary(mod);
-					mod = nullptr;
+					VRLog::LogCriticalError("%s '%ls' does not export Direct3DCreate9; unloading.", label, path.c_str());
+					FreeLibrary(h);
+					return nullptr;
+				}
+				VRLog::Info("Loaded %s: %ls", label, path.c_str());
+				return h;
+			};
+
+			// Optional generic user override (e.g. DXVK-Sarek for Vulkan 1.1/1.2 legacy drivers or custom builds).
+			const std::filesystem::path gameRoot = VRLog::GetGameRootDirectory();
+			std::error_code ec;
+			if (!gameRoot.empty() && gameRoot.is_absolute())
+			{
+				const std::filesystem::path customDxvkPath = gameRoot / L"VR" / L"dxvk_d3d9.dll";
+				if (std::filesystem::is_regular_file(customDxvkPath, ec))
+				{
+					mod = tryLoadDxvk(customDxvkPath, "custom DXVK override");
+					if (!mod)
+						VRLog::Warn("Falling back from failed custom DXVK override to bundled bin\\dxvk_d3d9.dll.");
+				}
+			}
+
+			if (!mod)
+			{
+				const std::filesystem::path moduleDir = VRLog::GetCurrentModuleDirectory(reinterpret_cast<const void*>(&EnsureBackendLoaded));
+				if (moduleDir.empty() || !moduleDir.is_absolute())
+				{
+					VRLog::LogCriticalError("Unable to resolve absolute proxy DLL directory for secure dxvk_d3d9.dll loading.");
 				}
 				else
 				{
-					VRLog::Info("Loaded Stock-DXVK backend: %ls", dxvkPath.c_str());
+					mod = tryLoadDxvk(moduleDir / L"dxvk_d3d9.dll", "Stock-DXVK backend");
 				}
 			}
 		}

@@ -192,6 +192,7 @@ Most settings hot-reload live in-game whenever you save `VR/config.txt`. Popular
 
 * **Opens in a flat 2D window instead of VR:** Start **SteamVR** first, and in Steam right-click **INFRA → Properties → General** and uncheck *"Use Desktop Game Theatre while SteamVR is active"*.
 * **Crash or black screen on startup (older GPU without Vulkan 1.4):** Copy `optional/dxvk-2.7.1/dxvk_d3d9.dll` over `<INFRA>/bin/dxvk_d3d9.dll` (and `<INFRA>/infra/bin/dxvk_d3d9.dll` if present).
+* **Custom DXVK / Legacy drivers without Vulkan 1.3 (e.g. NVIDIA 3D Vision `425.31`/`452.06` — experimental, untested on legacy drivers):** Place any `ID3D9VkInteropDevice`-compatible DXVK DLL (see [`tools/dxvk-sarek/`](tools/dxvk-sarek/README.md) for the experimental Vulkan 1.1/1.2 DXVK-Sarek build kit) at `<INFRA>/VR/dxvk_d3d9.dll` — it automatically takes precedence over `bin/dxvk_d3d9.dll` and is preserved across mod updates.
 * **First-load shader stutters:** In Steam, enable **Settings → Shader Pre-Caching → Allow background processing of Vulkan shaders**.
 * **Performance dips on older GPUs or high-res headsets:** Lower `AntiAliasing=4` (or `2`) or `WaterResolution=1024` in `VR/config.txt` and restart.
 * **Reporting an issue:** Open an issue on **[GitHub Issues](https://github.com/1mannlan/Infra-VR/issues)** with your headset/controller, GPU/DXVK version, map name (`status` in console), and any logs from `<INFRA>/VR/`:
