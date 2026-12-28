@@ -192,6 +192,9 @@ anything fails) on GitHub Issues.
 
 INSTALLATION
 ------------
+IMPORTANT: Keep the file name as dxvk_d3d9.dll - do NOT rename it to d3d9.dll
+and do NOT overwrite INFRA VR's own bin\d3d9.dll!
+
 1. Recommended (INFRA VR dev / post-v0.2.0 with VR\dxvk_d3d9.dll override):
    Copy dxvk_d3d9.dll into your INFRA VR folder:
      <INFRA>\VR\dxvk_d3d9.dll   (right next to VR\config.txt)
@@ -213,7 +216,7 @@ Delete <INFRA>\VR\dxvk_d3d9.dll (or re-run install_vr.bat if you replaced bin\).
 SOURCE & REPRODUCIBLE BUILD
 ---------------------------
 Upstream base: https://github.com/pythonlover02/DXVK-Sarek ($SarekTag, $SarekCommit)
-Patches & build script: https://github.com/1mannlan/Infra-VR/tree/dev/tools/dxvk-sarek
+Patches & build script: https://github.com/1mannlan/Infra-VR/tree/main/tools/dxvk-sarek
 "@
     [System.IO.File]::WriteAllText((Join-Path $stageDir 'INSTALL.txt'), $installTxt.Replace("`n", "`r`n"), $utf8NoBom)
 
@@ -227,7 +230,7 @@ Base Tag / Commit:   $SarekTag ($SarekCommit)
 Modifications:       Backported ID3D9VkInteropInterface / ID3D9VkInteropTexture /
                      ID3D9VkInteropDevice and optional lightmap-safe managed
                      texture eviction for 32-bit Source Engine VR interop.
-Patch Sources:       https://github.com/1mannlan/Infra-VR/tree/dev/tools/dxvk-sarek
+Patch Sources:       https://github.com/1mannlan/Infra-VR/tree/main/tools/dxvk-sarek
 
                   Copyright (c) 2017-2021 Philip Rebohle
                   Copyright (c) 2019-2021 Joshua Ashton

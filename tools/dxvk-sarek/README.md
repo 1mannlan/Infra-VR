@@ -21,7 +21,7 @@ you can try this patched **`DXVK-Sarek v1.15.0`** build, which backports the `ID
 If you received a prebuilt test `dxvk-sarek-v1.15.0-vk11-interop.zip` (or built one yourself below):
 
 1. *(Optional)* Verify `dxvk_d3d9.dll` against `SHA256SUMS.txt` included in the ZIP.
-2. Extract **`dxvk_d3d9.dll`** into your INFRA installation folder:
+2. Extract **`dxvk_d3d9.dll`** into your INFRA installation folder *(**do NOT rename it to `d3d9.dll`** — leave INFRA VR's own `bin\d3d9.dll` untouched!)*:
    * **Recommended (`VR/dxvk_d3d9.dll` override — `dev` / post-`v0.2.0` builds, survives all future mod updates):**
      Copy `dxvk_d3d9.dll` to:
      ```text
