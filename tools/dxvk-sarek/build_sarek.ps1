@@ -45,6 +45,8 @@ if (-not $NoEvictionPatch) {
     $p2 = Join-Path $PatchDir '0002-d3d9-safe-managed-eviction.patch'
     if (Test-Path -LiteralPath $p2) { $Patches += $p2 }
 }
+$p3 = Join-Path $PatchDir '0003-fix-env-buffer-and-qi-log-spam.patch'
+if (Test-Path -LiteralPath $p3) { $Patches += $p3 }
 
 foreach ($p in $Patches) {
     if (-not (Test-Path -LiteralPath $p)) {

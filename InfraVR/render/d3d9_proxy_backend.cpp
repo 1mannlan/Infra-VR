@@ -51,16 +51,15 @@ namespace D3D9ProxyInternal
 		{
 			const int texMemMb = cfg.vramOffload ? std::clamp(cfg.dxvkTextureMemoryMB, 32, 512) : 0;
 			std::string val =
-				"d3d9.maxFrameLatency = 1; "
-				"d3d9.maxFrameRate = 0; "
-				"d3d9.presentInterval = 0; "
-				"d3d9.shaderModel = 3; "
-				"d3d9.extraFrontbuffer = False; "
-				"d3d9.noExplicitFrontBuffer = True; "
-				"d3d9.textureMemory = " + std::to_string(texMemMb) + "; "
-				"dxvk.enableOpenVR = True; "
-				"dxvk.enableGraphicsPipelineLibrary = True; "
-				"dxvk.enableMemoryDefrag = False;";
+				"d3d9.maxFrameLatency=1;"
+				"d3d9.maxFrameRate=0;"
+				"d3d9.presentInterval=0;"
+				"d3d9.extraFrontbuffer=False;"
+				"d3d9.noExplicitFrontBuffer=True;"
+				"d3d9.textureMemory=" + std::to_string(texMemMb) + ";"
+				"dxvk.enableOpenVR=True;"
+				"dxvk.enableGraphicsPipelineLibrary=True;"
+				"dxvk.enableMemoryDefrag=False;";
 
 			// Append any user DXVK_CONFIG last so user settings override defaults.
 			const DWORD existingLen = GetEnvironmentVariableA("DXVK_CONFIG", nullptr, 0);

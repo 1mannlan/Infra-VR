@@ -1,0 +1,57 @@
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index a831df7..4d15c38 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -194,6 +194,13 @@ namespace dxvk {
+     if (riid == __uuidof(IDirect3DDevice9Ex))
+       return E_NOINTERFACE;
+ 
++    // Ignore expected GetContainer() texture probes on standalone surfaces (which delegate to the device).
++    if (riid == __uuidof(IDirect3DBaseTexture9)
++     || riid == __uuidof(IDirect3DTexture9)
++     || riid == __uuidof(IDirect3DCubeTexture9)
++     || riid == __uuidof(IDirect3DVolumeTexture9))
++      return E_NOINTERFACE;
++
+     Logger::warn("D3D9DeviceEx::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+diff --git a/src/d3d9/d3d9_interface.cpp b/src/d3d9/d3d9_interface.cpp
+index 206b534..995d9ad 100644
+--- a/src/d3d9/d3d9_interface.cpp
++++ b/src/d3d9/d3d9_interface.cpp
+@@ -97,6 +97,9 @@ namespace dxvk {
+       return S_OK;
+     }
+ 
++    if (riid == __uuidof(IDirect3D9Ex))
++      return E_NOINTERFACE;
++
+     Logger::warn("D3D9InterfaceEx::QueryInterface: Unknown interface query");
+     Logger::warn(str::format(riid));
+     return E_NOINTERFACE;
+diff --git a/src/util/util_env.cpp b/src/util/util_env.cpp
+index 7e93593..0b0cebe 100644
+--- a/src/util/util_env.cpp
++++ b/src/util/util_env.cpp
+@@ -16,13 +16,15 @@ namespace dxvk::env {
+ 
+   std::string getEnvVar(const char* name) {
+ #ifdef _WIN32
+-    std::vector<WCHAR> result;
+-    result.resize(MAX_PATH + 1);
++    std::wstring wname = str::tows(name);
++    DWORD len = ::GetEnvironmentVariableW(wname.c_str(), nullptr, 0);
++    if (!len)
++      return "";
+ 
+-    DWORD len = ::GetEnvironmentVariableW(str::tows(name).c_str(), result.data(), MAX_PATH);
+-    if (!len || len >= MAX_PATH)
++    std::vector<WCHAR> result(len, L'\0');
++    DWORD copied = ::GetEnvironmentVariableW(wname.c_str(), result.data(), len);
++    if (!copied || copied >= len)
+       return "";
+-    result.resize(len + 1);
+ 
+     return str::fromws(result.data());
+ #else

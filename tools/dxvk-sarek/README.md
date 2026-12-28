@@ -63,6 +63,7 @@ What this script does:
 2. Applies the minimal patch set from `tools\dxvk-sarek\`:
    * [`0001-d3d9-add-vk-interop.patch`](0001-d3d9-add-vk-interop.patch) — Clean backport of upstream DXVK's `ID3D9VkInteropInterface`, `ID3D9VkInteropTexture` (including `D3D9Surface::QueryInterface` and `D3DERR_NOTFOUND` safety on `SYSMEM`/`NULL` textures), and `ID3D9VkInteropDevice` (100% x86 ABI parity with `InfraVR/render/dxvk_interop_defs.h`).
    * [`0002-d3d9-safe-managed-eviction.patch`](0002-d3d9-safe-managed-eviction.patch) — *(optional; skip with `-NoEvictionPatch`)* Lightmap-safe 32-bit VAS eviction + 32 MiB staging retirement triggered automatically when `d3d9.textureMemory > 0` (`VRAMOffload=true` in `VR/config.txt`).
+   * [`0003-fix-env-buffer-and-qi-log-spam.patch`](0003-fix-env-buffer-and-qi-log-spam.patch) — Dynamic Win32 buffer sizing for `getEnvVar("DXVK_CONFIG")` (> 260 chars) and silences repeated `QueryInterface` log spam from `GetContainer(IID_IDirect3DTexture9)` probes.
 3. Builds **only** 32-bit `src/d3d9/d3d9.dll` inside a cached `archlinux:base-devel` MinGW-w64 container (`-Denable_d3d9=true`, all other D3D frontends disabled), strips debug symbols (`~3.5 MB`), verifies that only standard Windows system DLLs are imported, and writes:
    * `_deps_cache\dxvk-sarek-out\dxvk_d3d9.dll`
    * `_deps_cache\dxvk-sarek-out\dxvk-sarek-v1.15.0-vk11-interop.zip`
